@@ -1,6 +1,6 @@
 # Setup
 
-Wardrobe is a Next.js app backed by Postgres (data) and Garage (S3-compatible storage for item photos). Photos are uploaded to and loaded from Garage **directly by the browser** through short-lived presigned URLs, so Garage must be reachable from every device that uses the app, not just from the server.
+Quiet Closet is a Next.js app backed by Postgres (data) and Garage (S3-compatible storage for item photos). Photos are uploaded to and loaded from Garage **directly by the browser** through short-lived presigned URLs, so Garage must be reachable from every device that uses the app, not just from the server.
 
 - [Run with Docker](#run-with-docker)
 - [HTTPS and reverse proxy](#https-and-reverse-proxy)
@@ -36,7 +36,7 @@ docker compose pull && docker compose up -d
 
 ### Image tags
 
-Images are published to `ghcr.io/asam08/wardrobe-app`. Publishing a GitHub release pushes `X.Y.Z`, `X.Y` and `latest`. Maintainers can also run the "Publish Docker Image" workflow manually to push a custom tag such as `dev`. Choose the tag with `APP_TAG` in `.env`. If the package is private, log in first with a token that has `read:packages`: `docker login ghcr.io -u <github-username>`.
+Images are published to `ghcr.io/asam08/quiet-closet`. Publishing a GitHub release pushes `X.Y.Z`, `X.Y` and `latest`. Maintainers can also run the "Publish Docker Image" workflow manually to push a custom tag such as `dev`. Choose the tag with `APP_TAG` in `.env`. If the package is private, log in first with a token that has `read:packages`: `docker login ghcr.io -u <github-username>`.
 
 ### Ports
 
@@ -55,14 +55,14 @@ On a fresh install the log line `[sweep] Image sweep skipped: no images found in
 
 ## HTTPS and reverse proxy
 
-Put the app and Garage behind a reverse proxy on two hostnames, for example `wardrobe.example.com` (to `app:3000`) and `wardrobe-s3.example.com` (to `garage:3900`). Both must use HTTPS: browsers block an HTTPS page from uploading to an HTTP address (mixed content).
+Put the app and Garage behind a reverse proxy on two hostnames, for example `quietcloset.example.com` (to `app:3000`) and `quietcloset-s3.example.com` (to `garage:3900`). Both must use HTTPS: browsers block an HTTPS page from uploading to an HTTP address (mixed content).
 
 Then in `.env`:
 
 ```dotenv
-BETTER_AUTH_URL=https://wardrobe.example.com
-S3_PUBLIC_ENDPOINT=https://wardrobe-s3.example.com
-S3_CORS_ORIGINS=https://wardrobe.example.com
+BETTER_AUTH_URL=https://quietcloset.example.com
+S3_PUBLIC_ENDPOINT=https://quietcloset-s3.example.com
+S3_CORS_ORIGINS=https://quietcloset.example.com
 ```
 
 `S3_CORS_ORIGINS` must match the browser's origin exactly, including `https://` and with no trailing slash.
@@ -116,8 +116,8 @@ You need Node 24, pnpm (the version pinned in `package.json`, installed through 
    garage layout assign -z dc1 -c 1G <node-id-prefix>
    garage layout apply --version 1
    garage bucket create user-images
-   garage key create wardrobe-app
-   garage bucket allow --read --write --owner user-images --key wardrobe-app
+   garage key create quietcloset
+   garage bucket allow --read --write --owner user-images --key quietcloset
    ```
 
    `garage key create` prints the key ID and secret; you need them for the next step. (Alternatively, on Garage 2.3.0+, start it with `garage server --single-node --default-bucket` and set `GARAGE_DEFAULT_ACCESS_KEY`, `GARAGE_DEFAULT_SECRET_KEY` and `GARAGE_DEFAULT_BUCKET` instead of running the commands above.)

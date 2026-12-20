@@ -1,4 +1,4 @@
-name: wardrobe
+name: quiet-closet
 
 services:
   db:
@@ -42,7 +42,7 @@ services:
       start_period: 10s
 
   app:
-    image: ghcr.io/asam08/wardrobe-app:${APP_TAG:-latest}
+    image: ghcr.io/asam08/quiet-closet:${APP_TAG:-latest}
     restart: unless-stopped
     depends_on:
       db:

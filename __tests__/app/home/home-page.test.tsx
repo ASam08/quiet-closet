@@ -89,7 +89,7 @@ describe("home page", () => {
     it("shows the heading", async () => {
       render(await HomePage())
       expect(
-        screen.getByRole("heading", { level: 2, name: "Your Wardrobe" })
+        screen.getByRole("heading", { level: 1, name: "Your Wardrobe" })
       ).toBeVisible()
     })
 

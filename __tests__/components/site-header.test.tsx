@@ -45,18 +45,29 @@ const countLinksTo = (href: string) =>
   document.querySelectorAll(`a[href="${href}"]`).length
 
 describe("SiteHeader", () => {
-  describe("title", () => {
-    it("shows the app name as a heading", () => {
+  describe("brand", () => {
+    it("shows the Quiet Closet mark", () => {
       render(<SiteHeader user={member} />)
-      expect(
-        screen.getByRole("heading", { level: 1, name: "Your Wardrobe" })
-      ).toBeVisible()
+      expect(screen.getByRole("img", { name: "Quiet Closet" })).toBeVisible()
     })
 
-    it("links the title to the home page", () => {
+    it("links the mark to the home page", () => {
       render(<SiteHeader user={member} />)
-      const heading = screen.getByRole("heading", { name: "Your Wardrobe" })
-      expect(heading.closest("a")).toHaveAttribute("href", "/home")
+      const mark = screen.getByRole("img", { name: "Quiet Closet" })
+      expect(mark.closest("a")).toHaveAttribute("href", "/home")
+    })
+
+    it("draws the mark at 32px, not the button's default icon size", () => {
+      render(<SiteHeader user={member} />)
+      const mark = screen.getByRole("img", { name: "Quiet Closet" })
+      expect(mark).toHaveAttribute("width", "32")
+      expect(mark).toHaveClass("size-8")
+    })
+
+    it("leaves the page heading to each page rather than the header", () => {
+      render(<SiteHeader user={member} />)
+      expect(screen.queryByRole("heading")).toBeNull()
+      expect(screen.queryByText("Your Wardrobe")).toBeNull()
     })
   })
 
