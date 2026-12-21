@@ -46,20 +46,32 @@ const countLinksTo = (href: string) =>
 
 describe("SiteHeader", () => {
   describe("brand", () => {
-    it("shows the Quiet Closet mark", () => {
+    it("links the brand to the home page", () => {
       render(<SiteHeader user={member} />)
-      expect(screen.getByRole("img", { name: "Quiet Closet" })).toBeVisible()
+      expect(
+        screen.getByRole("button", { name: "Quiet Closet" })
+      ).toHaveAttribute("href", "/home")
     })
 
-    it("links the mark to the home page", () => {
+    it("hides the mark from screen readers so the name is read once", () => {
       render(<SiteHeader user={member} />)
-      const mark = screen.getByRole("img", { name: "Quiet Closet" })
-      expect(mark.closest("a")).toHaveAttribute("href", "/home")
+      const brand = screen.getByRole("button", { name: "Quiet Closet" })
+      expect(brand.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
+      expect(screen.queryByRole("img")).toBeNull()
+    })
+
+    it("shows the name from md up and keeps it for screen readers below", () => {
+      render(<SiteHeader user={member} />)
+      const name = screen.getByText("Quiet Closet")
+      expect(name).toHaveClass("sr-only", "md:not-sr-only")
+      expect(name).not.toHaveClass("hidden")
     })
 
     it("draws the mark at 32px, not the button's default icon size", () => {
       render(<SiteHeader user={member} />)
-      const mark = screen.getByRole("img", { name: "Quiet Closet" })
+      const mark = screen
+        .getByRole("button", { name: "Quiet Closet" })
+        .querySelector("svg")
       expect(mark).toHaveAttribute("width", "32")
       expect(mark).toHaveClass("size-8")
     })

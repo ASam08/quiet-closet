@@ -14,7 +14,7 @@ export default async function LoginPage() {
       <div className="flex w-full max-w-sm flex-col gap-6">
         <a href="#" className="flex items-center gap-2 self-center font-medium">
           <BrandMark size={24} />
-          <span className="hidden md:inline">Quiet Closet</span>
+          Quiet Closet
         </a>
         <Suspense fallback={<div className="text-center">Loading...</div>}>
           <LoginForm emailDisabled={emailDisabled} />

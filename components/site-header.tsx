@@ -17,7 +17,8 @@ export function SiteHeader({ user }: { user: User }) {
           nativeButton={false}
           className="h-10 px-1.5"
         >
-          <BrandMark size={32} title="Quiet Closet" className="size-8" /> Quiet Closet
+          <BrandMark size={32} className="size-8" />
+          <span className="sr-only md:not-sr-only">Quiet Closet</span>
         </Button>
 
         <nav className="flex items-center space-x-2">

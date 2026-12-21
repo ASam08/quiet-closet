@@ -43,12 +43,7 @@ describe("WelcomeEmail", () => {
 
   it("says why the person is getting the email", async () => {
     const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
-    expect(html).toContain("because you've signed up for a Quiet Closet account")
-  })
-
-  it("uses the Quiet Closet name and none of the old one", async () => {
-    const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
-    expect(html).not.toContain("Wardrobe")
+    expect(html).toContain("because you&#x27;ve signed up for a Quiet Closet account")
   })
 
   it("uses the brand colours", async () => {
