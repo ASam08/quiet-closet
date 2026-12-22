@@ -20,7 +20,7 @@ export default async function HomePage() {
 
   return (
     <div>
-      <h2 className="mb-4 text-2xl font-semibold">Your Wardrobe</h2>
+      <h1 className="mb-4 text-2xl font-semibold">Your Wardrobe</h1>
       <div className="mb-4 flex items-center justify-between">
         <ItemDialog categories={categories} calledType="create" />
         <FilterDialog categories={categories} />

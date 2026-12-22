@@ -3,25 +3,26 @@
  */
 import { render } from "react-email"
 import WelcomeEmail from "@/components/emails/welcome-email"
+import { EMAIL_LOGO_URL } from "@/components/emails/email-logo"
 
-const login = "https://wardrobe.example.com/login"
+const login = "https://quiet-closet.example.com/login"
 
 describe("WelcomeEmail", () => {
   it("greets the user by name", async () => {
     const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
-    expect(html).toMatch(/Welcome to Wardrobe, (<!-- -->)?Sam(<!-- -->)?!/)
+    expect(html).toMatch(/Welcome to Quiet Closet, (<!-- -->)?Sam(<!-- -->)?!/)
   })
 
   it("links the button to the login page", async () => {
     const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
     expect(html).toContain(`href="${login}"`)
-    expect(html).toContain("Go to Wardrobe")
+    expect(html).toContain("Log in")
   })
 
   it("tells the user what to do next", async () => {
     const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
-    expect(html).toContain("log in to your account")
-    expect(html).toContain("recently created a Wardrobe")
+    expect(html).toContain("photograph a few favourites")
+    expect(html).toContain("without opening the door")
   })
 
   it("escapes a name containing markup", async () => {
@@ -38,5 +39,23 @@ describe("WelcomeEmail", () => {
     })
     expect(text).toContain(login)
     expect(text).toContain("Sam")
+  })
+
+  it("says why the person is getting the email", async () => {
+    const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
+    expect(html).toContain("because you&#x27;ve signed up for a Quiet Closet account")
+  })
+
+  it("uses the brand colours", async () => {
+    const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
+    expect(html).toContain("background-color:#005f5f")
+    expect(html).toContain("background-color:#f6f4ee")
+    expect(html).not.toContain("#2d5be3")
+  })
+
+  it("shows the brand logo image", async () => {
+    const html = await render(<WelcomeEmail name="Sam" loginLink={login} />)
+    expect(html).toContain(`src="${EMAIL_LOGO_URL}"`)
+    expect(html).toContain('alt="Quiet Closet"')
   })
 })

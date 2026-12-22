@@ -50,7 +50,7 @@ describe("DATABASE_URL", () => {
   it("falls back to the local development defaults", () => {
     const { DATABASE_URL } = loadDb()
     expect(DATABASE_URL).toBe(
-      "postgres://wardrobe_user:wardrobe@db:5432/wardrobedb"
+      "postgres://quietcloset_user:quietcloset@db:5432/quietclosetdb"
     )
   })
 
@@ -67,13 +67,13 @@ describe("DATABASE_URL", () => {
 
   it("overrides each variable independently", () => {
     expect(loadDb({ POSTGRES_HOST: "localhost" }).DATABASE_URL).toBe(
-      "postgres://wardrobe_user:wardrobe@localhost:5432/wardrobedb"
+      "postgres://quietcloset_user:quietcloset@localhost:5432/quietclosetdb"
     )
     expect(loadDb({ POSTGRES_PORT: "5433" }).DATABASE_URL).toBe(
-      "postgres://wardrobe_user:wardrobe@db:5433/wardrobedb"
+      "postgres://quietcloset_user:quietcloset@db:5433/quietclosetdb"
     )
     expect(loadDb({ POSTGRES_DB: "other" }).DATABASE_URL).toBe(
-      "postgres://wardrobe_user:wardrobe@db:5432/other"
+      "postgres://quietcloset_user:quietcloset@db:5432/other"
     )
   })
 
@@ -89,11 +89,11 @@ describe("DATABASE_URL", () => {
   ])("round-trips the password %j through the pg driver", (password) => {
     const { DATABASE_URL } = loadDb({ POSTGRES_PASSWORD: password })
     expect(parsedBy(DATABASE_URL)).toMatchObject({
-      user: "wardrobe_user",
+      user: "quietcloset_user",
       password,
       host: "db",
       port: 5432,
-      database: "wardrobedb",
+      database: "quietclosetdb",
     })
   })
 
@@ -101,9 +101,9 @@ describe("DATABASE_URL", () => {
     const { DATABASE_URL } = loadDb({ POSTGRES_USER: "sam/home#1" })
     expect(parsedBy(DATABASE_URL)).toMatchObject({
       user: "sam/home#1",
-      password: "wardrobe",
+      password: "quietcloset",
       host: "db",
-      database: "wardrobedb",
+      database: "quietclosetdb",
     })
   })
 })

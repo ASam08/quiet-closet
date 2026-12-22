@@ -1,5 +1,6 @@
 import Link from "next/link"
 import { UserCircle, UserCog } from "lucide-react"
+import { BrandMark } from "@/components/brand-mark"
 import { Button } from "@/components/ui/button"
 import { ModeToggle } from "@/components/mode-toggle"
 import { SignOutButton } from "@/components/sign-out-button"
@@ -14,9 +15,10 @@ export function SiteHeader({ user }: { user: User }) {
           variant="ghost"
           render={<Link href="/home" />}
           nativeButton={false}
-          className="px-2"
+          className="h-10 px-1.5"
         >
-          <h1 className="text-lg font-medium md:text-xl">Your Wardrobe</h1>
+          <BrandMark size={32} className="size-8" />
+          <span className="sr-only md:not-sr-only">Quiet Closet</span>
         </Button>
 
         <nav className="flex items-center space-x-2">

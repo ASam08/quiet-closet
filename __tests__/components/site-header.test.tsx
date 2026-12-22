@@ -45,18 +45,41 @@ const countLinksTo = (href: string) =>
   document.querySelectorAll(`a[href="${href}"]`).length
 
 describe("SiteHeader", () => {
-  describe("title", () => {
-    it("shows the app name as a heading", () => {
+  describe("brand", () => {
+    it("links the brand to the home page", () => {
       render(<SiteHeader user={member} />)
       expect(
-        screen.getByRole("heading", { level: 1, name: "Your Wardrobe" })
-      ).toBeVisible()
+        screen.getByRole("button", { name: "Quiet Closet" })
+      ).toHaveAttribute("href", "/home")
     })
 
-    it("links the title to the home page", () => {
+    it("hides the mark from screen readers so the name is read once", () => {
       render(<SiteHeader user={member} />)
-      const heading = screen.getByRole("heading", { name: "Your Wardrobe" })
-      expect(heading.closest("a")).toHaveAttribute("href", "/home")
+      const brand = screen.getByRole("button", { name: "Quiet Closet" })
+      expect(brand.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
+      expect(screen.queryByRole("img")).toBeNull()
+    })
+
+    it("shows the name from md up and keeps it for screen readers below", () => {
+      render(<SiteHeader user={member} />)
+      const name = screen.getByText("Quiet Closet")
+      expect(name).toHaveClass("sr-only", "md:not-sr-only")
+      expect(name).not.toHaveClass("hidden")
+    })
+
+    it("draws the mark at 32px, not the button's default icon size", () => {
+      render(<SiteHeader user={member} />)
+      const mark = screen
+        .getByRole("button", { name: "Quiet Closet" })
+        .querySelector("svg")
+      expect(mark).toHaveAttribute("width", "32")
+      expect(mark).toHaveClass("size-8")
+    })
+
+    it("leaves the page heading to each page rather than the header", () => {
+      render(<SiteHeader user={member} />)
+      expect(screen.queryByRole("heading")).toBeNull()
+      expect(screen.queryByText("Your Wardrobe")).toBeNull()
     })
   })
 

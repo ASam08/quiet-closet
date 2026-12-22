@@ -31,12 +31,12 @@ type Env = Partial<Record<(typeof ENV_KEYS)[number], string>>
 
 const fullEnv: Env = {
   RESEND_API_KEY: "re_test_key",
-  EMAIL_DOMAIN: "wardrobe.example.com",
-  BETTER_AUTH_URL: "https://wardrobe.example.com",
+  EMAIL_DOMAIN: "quiet-closet.example.com",
+  BETTER_AUTH_URL: "https://quiet-closet.example.com",
 }
 
 const disabledEnvs: [string, Env][] = [
-  ["the API key is missing", { EMAIL_DOMAIN: "wardrobe.example.com" }],
+  ["the API key is missing", { EMAIL_DOMAIN: "quiet-closet.example.com" }],
   ["the domain is missing", { RESEND_API_KEY: "re_test_key" }],
   ["neither is set", {}],
   ["the API key is empty", { ...fullEnv, RESEND_API_KEY: "" }],
@@ -84,7 +84,7 @@ describe("email client setup", () => {
   })
 
   it.each([
-    ["the API key is missing", { EMAIL_DOMAIN: "wardrobe.example.com" }],
+    ["the API key is missing", { EMAIL_DOMAIN: "quiet-closet.example.com" }],
     ["the API key is empty", { ...fullEnv, RESEND_API_KEY: "" }],
   ])("does not create a Resend client when %s", (_label, env) => {
     load(env)
@@ -98,9 +98,9 @@ describe("sendWelcomeEmail", () => {
     await sendWelcomeEmail("sam@example.com", "Sam")
     expect(mockSend).toHaveBeenCalledTimes(1)
     expect(mockSend).toHaveBeenCalledWith({
-      from: "Wardrobe <noreply@wardrobe.example.com>",
+      from: "Quiet Closet <noreply@quiet-closet.example.com>",
       to: ["sam@example.com"],
-      subject: "Welcome to Wardrobe",
+      subject: "Welcome to Quiet Closet",
       react: "welcome-element",
     })
   })
@@ -111,26 +111,26 @@ describe("sendWelcomeEmail", () => {
     expect(mockWelcomeEmail).toHaveBeenCalledTimes(1)
     expect(mockWelcomeEmail).toHaveBeenCalledWith({
       name: "Sam",
-      loginLink: "https://wardrobe.example.com/login",
+      loginLink: "https://quiet-closet.example.com/login",
     })
   })
 
   it("ignores trailing slashes on the app URL", async () => {
     const { sendWelcomeEmail } = load({
       ...fullEnv,
-      BETTER_AUTH_URL: "https://wardrobe.example.com//",
+      BETTER_AUTH_URL: "https://quiet-closet.example.com//",
     })
     await sendWelcomeEmail("sam@example.com", "Sam")
     expect(mockWelcomeEmail).toHaveBeenCalledWith({
       name: "Sam",
-      loginLink: "https://wardrobe.example.com/login",
+      loginLink: "https://quiet-closet.example.com/login",
     })
   })
 
   it("falls back to localhost when the app URL is not set", async () => {
     const { sendWelcomeEmail } = load({
       RESEND_API_KEY: "re_test_key",
-      EMAIL_DOMAIN: "wardrobe.example.com",
+      EMAIL_DOMAIN: "quiet-closet.example.com",
     })
     await sendWelcomeEmail("sam@example.com", "Sam")
     expect(mockWelcomeEmail).toHaveBeenCalledWith({
@@ -184,16 +184,17 @@ describe("sendWelcomeEmail", () => {
 })
 
 describe("sendPasswordResetEmail", () => {
-  const url = "https://wardrobe.example.com/api/auth/reset-password/tok?cb=%2Fx"
+  const url =
+    "https://quiet-closet.example.com/api/auth/reset-password/tok?cb=%2Fx"
 
   it("sends the reset email from the configured domain", async () => {
     const { sendPasswordResetEmail } = load()
     await sendPasswordResetEmail({ email: "sam@example.com", url })
     expect(mockSend).toHaveBeenCalledTimes(1)
     expect(mockSend).toHaveBeenCalledWith({
-      from: "Wardrobe <noreply@wardrobe.example.com>",
+      from: "Quiet Closet <noreply@quiet-closet.example.com>",
       to: ["sam@example.com"],
-      subject: "Reset your Wardrobe password",
+      subject: "Reset your Quiet Closet password",
       react: "reset-element",
     })
   })

@@ -10,9 +10,7 @@ const appUrl = (process.env.BETTER_AUTH_URL ?? "http://localhost:3000").replace(
   ""
 )
 
-// TODO: Change name from "Wardrobe" once app name is finalised
-
-const FROM = emailDomain ? `Wardrobe <noreply@${emailDomain}>` : null
+const FROM = emailDomain ? `Quiet Closet <noreply@${emailDomain}>` : null
 
 type EmailResult = { success: true } | { success: false; error: string }
 
@@ -29,7 +27,7 @@ export async function sendWelcomeEmail(
   const { error } = await resend.emails.send({
     from: FROM,
     to: [email],
-    subject: "Welcome to Wardrobe",
+    subject: "Welcome to Quiet Closet",
     react: WelcomeEmail({
       name,
       loginLink: `${appUrl}/login`,
@@ -58,7 +56,7 @@ export async function sendPasswordResetEmail({
   void resend.emails.send({
     from: FROM,
     to: [email],
-    subject: "Reset your Wardrobe password",
+    subject: "Reset your Quiet Closet password",
     react: PasswordResetEmail({ resetLink: url }),
   })
 }

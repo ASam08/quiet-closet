@@ -1,3 +1,4 @@
+import type { Metadata } from "next"
 import { Geist_Mono, Manrope } from "next/font/google"
 
 import "./globals.css"
@@ -11,6 +12,15 @@ const fontMono = Geist_Mono({
   subsets: ["latin"],
   variable: "--font-mono",
 })
+
+export const metadata: Metadata = {
+  title: {
+    default: "Quiet Closet: your wardrobe, without opening the door",
+    template: "%s | Quiet Closet",
+  },
+  description:
+    "A private wardrobe catalogue. Photograph what you own, then browse from any device.",
+}
 
 export default function RootLayout({
   children,

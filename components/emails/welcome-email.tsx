@@ -4,12 +4,12 @@ import {
   Container,
   Head,
   Html,
-  Img,
   Preview,
   Section,
   Text,
 } from "react-email"
 import * as React from "react"
+import EmailLogo from "@/components/emails/email-logo"
 
 interface WelcomeEmailProps {
   name: string
@@ -20,37 +20,26 @@ export default function WelcomeEmail({ name, loginLink }: WelcomeEmailProps) {
   return (
     <Html>
       <Head />
-      <Preview>Welcome to Wardrobe — your wardrobe at a glance</Preview>
+      <Preview>
+        You&apos;re all signed up. Log in and photograph a few favourites.
+      </Preview>
       <Body style={body}>
         <Container style={container}>
-          <Section style={logoSection}>
-            {/* <Img
-              src=""
-              alt="Wardrobe"
-              width={340}
-              height={105}
-              style={logo}
-            /> */}
-          </Section>
-          <Text style={subheading}>Welcome to Wardrobe, {name}!</Text>
+          <EmailLogo />
+          <Text style={subheading}>Welcome to Quiet Closet, {name}!</Text>
           <Text style={paragraph}>You&apos;re all signed up!</Text>
           <Text style={paragraph}>
-            Wardrobe is a Wardrobe app, designed to give you your wardrobe at a
-            glance, wherever you are.
-          </Text>
-          <Text style={paragraph}>
-            To get started, simply log in to your account and start loading your
-            wardrobe.
+            Log in, photograph a few favourites, and you can check your wardrobe
+            from anywhere in the house, without opening the door.
           </Text>
           <Section style={buttonSection}>
             <Button href={loginLink} style={button}>
-              Go to Wardrobe
+              Log in
             </Button>
           </Section>
           <Text style={expiry}>Enjoy!</Text>
           <Text style={footer}>
-            You&apos;re receiving this because you recently created a Wardrobe
-            account.
+            You&apos;re receiving this because you&apos;ve signed up for a Quiet Closet account.
           </Text>
         </Container>
       </Body>
@@ -59,9 +48,8 @@ export default function WelcomeEmail({ name, loginLink }: WelcomeEmailProps) {
 }
 
 const body: React.CSSProperties = {
-  backgroundColor: "#f7f7f3",
-  fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  backgroundColor: "#f6f4ee",
+  fontFamily: "Helvetica, Arial, sans-serif",
 }
 
 const container: React.CSSProperties = {
@@ -72,20 +60,9 @@ const container: React.CSSProperties = {
   maxWidth: "480px",
 }
 
-const logoSection: React.CSSProperties = {
-  textAlign: "center",
-  width: "100%",
-  margin: "0 0 24px",
-}
-
-const logo: React.CSSProperties = {
-  display: "inline-block",
-  margin: "0 auto",
-}
-
 const subheading: React.CSSProperties = {
   fontSize: "16px",
-  color: "#737168",
+  color: "#6b675e",
   margin: "0 0 24px",
 }
 
@@ -102,8 +79,8 @@ const buttonSection: React.CSSProperties = {
 }
 
 const button: React.CSSProperties = {
-  backgroundColor: "#2d5be3",
-  color: "#f0f3fd",
+  backgroundColor: "#005f5f",
+  color: "#f4fcfb",
   borderRadius: "0.625rem",
   padding: "12px 24px",
   fontSize: "15px",
@@ -114,15 +91,15 @@ const button: React.CSSProperties = {
 
 const expiry: React.CSSProperties = {
   fontSize: "13px",
-  color: "#737168",
+  color: "#6b675e",
   lineHeight: "1.5",
   margin: "0 0 24px",
 }
 
 const footer: React.CSSProperties = {
   fontSize: "12px",
-  color: "#737168",
-  borderTop: "1px solid #ebe9e6",
+  color: "#6b675e",
+  borderTop: "1px solid #e6e2d8",
   paddingTop: "16px",
   margin: "0",
 }
