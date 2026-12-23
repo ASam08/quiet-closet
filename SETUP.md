@@ -14,8 +14,8 @@ Quiet Closet is a Next.js app backed by Postgres (data) and Garage (S3-compatibl
 
 You need Docker with Compose v2.23.1 or later (`docker compose version`). The stack is the app, Postgres and Garage. Garage configures itself on first start.
 
-1. Download `compose.yaml` and `.env.docker.example` into an empty directory.
-2. Copy `.env.docker.example` to `.env` and fill in every blank value. The comment above each one gives the command to generate it.
+1. Download `example.compose.yaml` and `.docker.example.env` into an empty directory.
+2. Copy `.docker.example.env` to `.env` and fill in every blank value. The comment above each one gives the command to generate it.
 3. Set `BETTER_AUTH_URL`, `S3_PUBLIC_ENDPOINT` and `S3_CORS_ORIGINS` to the addresses your browser will use (see [HTTPS and reverse proxy](#https-and-reverse-proxy)).
 4. Start it:
 
@@ -85,7 +85,7 @@ You need Node 24, pnpm (the version pinned in `package.json`, installed through 
    pnpm install
    ```
 
-2. Create the database. Any Postgres works; set `POSTGRES_HOST` and `POSTGRES_PORT` in the next step to match. The user and database names below match `.env.example`.
+2. Create the database. Any Postgres works; set `POSTGRES_HOST` and `POSTGRES_PORT` in the next step to match. The user and database names below match `.example.env`.
 
 3. Start Garage. It reads `/etc/garage.toml` unless you start it with `-c <path>`. A minimal single-node config:
 
@@ -125,7 +125,7 @@ You need Node 24, pnpm (the version pinned in `package.json`, installed through 
 4. Configure the app:
 
    ```bash
-   cp .env.example .env.local
+   cp .example.env .env.local
    ```
 
    Fill in the Postgres and Garage values. Use `127.0.0.1`, not `localhost`, for the S3 endpoints: `localhost` can resolve to IPv6 and miss Garage, notably under WSL2.
@@ -202,7 +202,7 @@ Password reset links expire after one hour. The reset request always reports suc
 | `ORPHAN_SWEEP_TIMEOUT_MINUTES`                                                        | no          | `60`                    | Maximum duration of one cleanup run                                                             |
 | `ORPHAN_SWEEP_DRY_RUN`                                                                | no          | `false`                 | `true` only logs what would be deleted                                                          |
 | `ALLOWED_DEV_ORIGINS`                                                                 | dev only    |                         | Hostnames allowed to reach `next dev` from other devices                                        |
-| `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`                                             | Docker only |                         | Garage's internal secrets (see `.env.docker.example`)                                           |
+| `GARAGE_RPC_SECRET`, `GARAGE_ADMIN_TOKEN`                                             | Docker only |                         | Garage's internal secrets (see `docker.example.env`)                                           |
 | `APP_TAG`                                                                             | Docker only | `latest`                | Which app image tag to run                                                                      |
 | `BIND_ADDRESS`                                                                        | Docker only | `0.0.0.0`               | Host address the published ports bind to                                                        |
 

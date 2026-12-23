@@ -8,7 +8,7 @@
 <p align="center"><strong>Open the wardrobe without opening the door.</strong></p>
 
 <p align="center">
-  <img src="public/screenshots/home.png" alt="The Quiet Closet wardrobe grid on desktop" width="800">
+  <img src="docs/screenshots/home.png" alt="The Quiet Closet wardrobe grid on desktop" width="800">
 </p>
 
 Quiet Closet is a private, self-hosted wardrobe catalogue. Photograph what you own, then browse and filter them from any device.
@@ -25,9 +25,9 @@ Quiet Closet is a private, self-hosted wardrobe catalogue. Photograph what you o
 ## Screenshots
 
 <p align="center">
-  <img src="public/screenshots/grid.png" alt="Wardrobe grid on a phone" width="240">
-  <img src="public/screenshots/item.png" alt="An item open with its photo and details" width="240">
-  <img src="public/screenshots/filters.png" alt="Filtering by season and colour" width="240">
+  <img src="docs/screenshots/grid.png" alt="Wardrobe grid on a phone" width="240">
+  <img src="docs/screenshots/item.png" alt="An item open with its photo and details" width="240">
+  <img src="docs/screenshots/filters.png" alt="Filtering by season and colour" width="240">
 </p>
 
 ## Quick start

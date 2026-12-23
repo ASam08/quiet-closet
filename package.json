@@ -12,7 +12,7 @@
     "format": "prettier --write \"**/*.{ts,tsx}\"",
     "typecheck": "tsc --noEmit",
     "s3:cors": "tsx --env-file=.env.local scripts/set-cors.mts",
-    "s3:sweep": "tsx --env-file=.env.local scripts/sweep-orphans.mts",
+    "s3:sweep": "tsx --env-file=.env.local scripts/sweep-orphan-images.mts",
     "test": "node --no-warnings --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:watch": "node --no-warnings --experimental-vm-modules node_modules/jest/bin/jest.js --watch"
   },
