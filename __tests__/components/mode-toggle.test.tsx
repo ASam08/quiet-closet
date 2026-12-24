@@ -23,6 +23,12 @@ describe("ModeToggle", () => {
     expect(screen.getAllByRole("button")).toHaveLength(1)
   })
 
+  it("has an accessible name even though it only shows icons", () => {
+    withTheme("light")
+    render(<ModeToggle />)
+    expect(toggle()).toHaveAccessibleName("Toggle theme")
+  })
+
   it("shows both the sun and the moon icon", () => {
     withTheme("light")
     const { container } = render(<ModeToggle />)

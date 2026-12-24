@@ -84,34 +84,44 @@ describe("SiteHeader", () => {
   })
 
   describe("account link", () => {
-    it("links to the account page in both layouts", () => {
+    it("is a single link to the account page", () => {
       render(<SiteHeader user={member} />)
-      expect(linksTo("/home/account")).toHaveLength(2)
+      expect(linksTo("/home/account")).toHaveLength(1)
+      expect(countLinksTo("/home/account")).toBe(1)
     })
 
-    it("shows the user's name in the wide layout", () => {
+    it("is named after the user", () => {
       render(<SiteHeader user={member} />)
-      const wide = linksTo("/home/account")[0]
-      expect(wide).toHaveTextContent("Sam Smith")
+      expect(screen.getByRole("button", { name: "Sam Smith" })).toHaveAttribute(
+        "href",
+        "/home/account"
+      )
     })
 
     it("falls back to the email when there is no name", () => {
       render(<SiteHeader user={{ ...member, name: "" }} />)
-      expect(linksTo("/home/account")[0]).toHaveTextContent("sam@example.com")
+      expect(
+        screen.getByRole("button", { name: "sam@example.com" })
+      ).toHaveAttribute("href", "/home/account")
     })
 
-    it("shows only an icon in the narrow layout", () => {
+    it("shows an icon always and the name from md up", () => {
       render(<SiteHeader user={member} />)
-      const narrow = linksTo("/home/account")[1]
-      expect(narrow).toHaveTextContent("")
-      expect(narrow.querySelector("svg")).not.toBeNull()
+      const link = linksTo("/home/account")[0]
+      const label = screen.getByText("Sam Smith")
+      expect(link.querySelector("svg")).not.toBeNull()
+      expect(label).toHaveClass("sr-only", "md:not-sr-only")
+      expect(label).not.toHaveClass("hidden")
     })
 
-    it("hides the wide link on small screens and the narrow one on large", () => {
+    it("keeps long names to one truncated line from md up", () => {
       render(<SiteHeader user={member} />)
-      const [wide, narrow] = linksTo("/home/account")
-      expect(wide).toHaveClass("hidden", "md:flex")
-      expect(narrow).toHaveClass("md:hidden")
+      expect(screen.getByText("Sam Smith")).toHaveClass(
+        "max-w-50",
+        "md:overflow-hidden!",
+        "md:text-ellipsis",
+        "md:whitespace-nowrap!"
+      )
     })
   })
 
@@ -122,19 +132,26 @@ describe("SiteHeader", () => {
       expect(screen.queryByText("Admin")).not.toBeInTheDocument()
     })
 
-    it("is shown to admins in both layouts", () => {
+    it("is a single link to the admin page for admins", () => {
       render(<SiteHeader user={admin} />)
-      expect(linksTo("/home/admin")).toHaveLength(2)
+      expect(linksTo("/home/admin")).toHaveLength(1)
+      expect(countLinksTo("/home/admin")).toBe(1)
     })
 
-    it("is labelled in the wide layout and icon-only in the narrow one", () => {
+    it("is named Admin, with the word shown from md up", () => {
       render(<SiteHeader user={admin} />)
-      const [wide, narrow] = linksTo("/home/admin")
-      expect(wide).toHaveTextContent("Admin")
-      expect(narrow).toHaveTextContent("")
-      expect(wide).toHaveClass("hidden", "md:flex")
-      expect(narrow).toHaveClass("md:hidden")
+      const link = screen.getByRole("button", { name: "Admin" })
+      expect(link).toHaveAttribute("href", "/home/admin")
+      expect(link.querySelector("svg")).not.toBeNull()
+      expect(screen.getByText("Admin")).toHaveClass("sr-only", "md:not-sr-only")
     })
+
+it("is a filled icon button on phones that widens to show its label from md up", () => {
+  render(<SiteHeader user={admin} />)
+  const link = screen.getByRole("button", { name: "Admin" })
+  expect(link).toHaveClass("bg-primary", "text-primary-foreground")
+  expect(link).toHaveClass("size-9", "md:h-8", "md:w-auto")
+})
 
     it("is hidden for any role other than admin", () => {
       render(<SiteHeader user={{ ...member, role: "moderator" }} />)
@@ -183,8 +200,6 @@ describe("SiteHeader", () => {
       expect(order).toEqual([
         "theme",
         "/home/admin",
-        "/home/admin",
-        "/home/account",
         "/home/account",
         "sign-out",
       ])

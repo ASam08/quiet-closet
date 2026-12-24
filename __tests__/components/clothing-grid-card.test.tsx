@@ -118,9 +118,64 @@ describe("ClothingGridCard", () => {
       expect(onClick).toHaveBeenCalledTimes(1)
     })
 
+    it("calls onClick once, not twice, when the name button is clicked", async () => {
+      const onClick = renderCard()
+      await userEvent.click(screen.getByRole("button", { name: "Blue Tee" }))
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
     it("does not call onClick before any interaction", () => {
       const onClick = renderCard()
       expect(onClick).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("keyboard and screen readers", () => {
+    it("has one button, named after the item, that announces a dialog", () => {
+      renderCard()
+      const button = screen.getByRole("button", { name: "Blue Tee" })
+      expect(button).toHaveAttribute("type", "button")
+      expect(button).toHaveAttribute("aria-haspopup", "dialog")
+      expect(screen.getAllByRole("button")).toHaveLength(1)
+    })
+
+    it("keeps the item name as the heading", () => {
+      renderCard()
+      expect(
+        screen.getByRole("heading", { level: 3 }).querySelector("button")
+      ).toHaveTextContent("Blue Tee")
+    })
+
+    it("can be reached with Tab", async () => {
+      renderCard()
+      await userEvent.tab()
+      expect(screen.getByRole("button", { name: "Blue Tee" })).toHaveFocus()
+    })
+
+    it.each([
+      ["Enter", "{Enter}"],
+      ["Space", " "],
+    ])("opens the item when %s is pressed", async (_label, key) => {
+      const onClick = renderCard()
+      await userEvent.tab()
+      await userEvent.keyboard(key)
+      expect(onClick).toHaveBeenCalledTimes(1)
+    })
+
+    it("stretches the button over the whole card so a click anywhere opens it", () => {
+      renderCard()
+      const button = screen.getByRole("button", { name: "Blue Tee" })
+      expect(button).toHaveClass("after:absolute", "after:inset-0")
+      expect(button.closest("[data-slot=card]")).toHaveClass("relative")
+    })
+
+    it("shows a focus ring on the card when the button is focused", () => {
+      renderCard()
+      expect(
+        screen
+          .getByRole("button", { name: "Blue Tee" })
+          .closest("[data-slot=card]")
+      ).toHaveClass("has-focus-visible:ring-2")
     })
   })
 })
