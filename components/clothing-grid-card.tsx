@@ -10,7 +10,10 @@ export default function ClothingGridCard({
   onClick: () => void
 }) {
   return (
-    <Card className="p-2" onClick={onClick}>
+    <Card
+      className="relative cursor-pointer p-2 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+      onClick={onClick}
+    >
       <div className="relative aspect-square overflow-hidden rounded-md bg-muted">
         {item.thumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- presigned S3 URL, small thumbnail
@@ -27,7 +30,15 @@ export default function ClothingGridCard({
           </div>
         )}
       </div>
-      <h3>{item.name}</h3>
+      <h3>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          className="text-left outline-none after:absolute after:inset-0"
+        >
+          {item.name}
+        </button>
+      </h3>
       <p>Category: {item.category?.name || "None"}</p>
       <p>
         Season:{" "}

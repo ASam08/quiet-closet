@@ -24,49 +24,28 @@ export function SiteHeader({ user }: { user: User }) {
         <nav className="flex items-center space-x-2">
           <ModeToggle />
           {isAdmin && (
-            <>
-              <Button
-                variant="default"
-                render={<Link href="/home/admin" />}
-                nativeButton={false}
-                className="hidden items-center space-x-2 md:flex"
-              >
-                <UserCog className="h-[1.2rem] w-[1.2rem]" />
-                <span className="max-w-50 truncate text-sm">Admin</span>
-              </Button>
-
-              <Button
-                variant="ghost"
-                size="icon"
-                render={<Link href="/home/admin" />}
-                nativeButton={false}
-                className="h-9 w-9 md:hidden"
-              >
-                <UserCog className="h-[1.2rem] w-[1.2rem]" />
-              </Button>
-            </>
-          )}
-
-          <Button
-            variant="ghost"
-            render={<Link href="/home/account" />}
-            nativeButton={false}
-            className="hidden items-center space-x-2 md:flex"
-          >
-            <UserCircle className="h-[1.2rem] w-[1.2rem]" />
-            <span className="max-w-50 truncate text-sm text-muted-foreground">
-              {user.name || user.email}
-            </span>
-          </Button>
+  <Button
+    size="icon"
+    render={<Link href="/home/admin" />}
+    nativeButton={false}
+    className="size-9 md:h-8 md:w-auto md:space-x-2 md:px-2.5"
+  >
+    <UserCog className="h-[1.2rem] w-[1.2rem]" />
+    <span className="sr-only text-sm md:not-sr-only">Admin</span>
+  </Button>
+)}
 
           <Button
             variant="ghost"
             size="icon"
             render={<Link href="/home/account" />}
             nativeButton={false}
-            className="h-9 w-9 md:hidden"
+            className="size-9 md:h-8 md:w-auto md:space-x-2 md:px-2.5"
           >
             <UserCircle className="h-[1.2rem] w-[1.2rem]" />
+            <span className="sr-only max-w-50 text-sm text-muted-foreground md:not-sr-only md:overflow-hidden! md:text-ellipsis md:whitespace-nowrap!">
+              {user.name || user.email}
+            </span>
           </Button>
 
           <SignOutButton />
