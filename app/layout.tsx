@@ -20,6 +20,7 @@ export const metadata: Metadata = {
   },
   description:
     "A private wardrobe catalogue. Photograph what you own, then browse from any device.",
+  appleWebApp: { title: "Quiet Closet" },
 }
 
 export default function RootLayout({
