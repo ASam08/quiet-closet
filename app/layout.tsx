@@ -21,6 +21,7 @@ export const metadata: Metadata = {
   description:
     "A private wardrobe catalogue. Photograph what you own, then browse from any device.",
   appleWebApp: { title: "Quiet Closet" },
+  robots: { index: false, follow: false },
 }
 
 export default function RootLayout({
