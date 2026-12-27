@@ -175,6 +175,22 @@ describe("createCategory", () => {
     )
   })
 
+  it("accepts a name of exactly 40 characters", async () => {
+    const created = await createCategory("c".repeat(40))
+    expect(created.name).toHaveLength(40)
+  })
+
+  it("rejects a name of more than 40 characters", async () => {
+    await expect(createCategory("c".repeat(41))).rejects.toThrow(
+      "Category name must be 40 characters or less"
+    )
+    expect(await allCategories()).toHaveLength(0)
+  })
+
+  it("measures the name after trimming", async () => {
+    await expect(createCategory(`  ${"c".repeat(40)}  `)).resolves.toBeDefined()
+  })
+
   it("creates a trimmed category owned by the caller", async () => {
     const created = await createCategory("  Tops ")
     expect(created.name).toBe("Tops")
@@ -241,6 +257,26 @@ describe("createItem", () => {
 
   it("rejects a new category with no name", async () => {
     await expect(createItem(form({ newCategoryName: "  " }))).rejects.toThrow()
+    expect(await allItems()).toHaveLength(0)
+  })
+
+  it("accepts an item name of exactly 80 characters", async () => {
+    const created = await createItem(form({ name: "n".repeat(80) }))
+    expect(created.name).toHaveLength(80)
+  })
+
+  it("rejects an item name of more than 80 characters without writing anything", async () => {
+    await expect(createItem(form({ name: "n".repeat(81) }))).rejects.toThrow(
+      "Name must be 80 characters or less"
+    )
+    expect(await allItems()).toHaveLength(0)
+    expect(await allCategories()).toHaveLength(0)
+  })
+
+  it("rejects a new category name of more than 40 characters", async () => {
+    await expect(
+      createItem(form({ newCategoryName: "c".repeat(41) }))
+    ).rejects.toThrow("Category name must be 40 characters or less")
     expect(await allItems()).toHaveLength(0)
   })
 
@@ -356,6 +392,15 @@ describe("updateItem", () => {
     await expect(updateItem(crypto.randomUUID(), form())).rejects.toThrow(
       "Item not found"
     )
+  })
+
+  it("rejects a name of more than 80 characters and leaves the item alone", async () => {
+    const item = await seedItem()
+    await expect(
+      updateItem(item.id, form({ name: "n".repeat(81) }))
+    ).rejects.toThrow("Name must be 80 characters or less")
+    const [row] = await allItems()
+    expect(row.name).toBe("Shirt")
   })
 
   it.each([undefined, ""])(

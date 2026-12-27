@@ -4,10 +4,19 @@ import { admin } from "better-auth/plugins"
 import { sqlConn } from "@/lib/db"
 import * as schema from "@/db/schema"
 import { sendPasswordResetEmail, sendWelcomeEmail } from "@/lib/email"
-import { createAuthMiddleware } from "better-auth/api"
+import { APIError, createAuthMiddleware } from "better-auth/api"
+import { userFieldProblem } from "@/lib/limits"
 
 const approvalRequired = process.env.APPROVE_SIGNUPS?.toLowerCase() === "true"
 const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:3000"
+function assertUserFieldsWithinLimits(data: {
+  name?: unknown
+  email?: unknown
+}) {
+  const problem = userFieldProblem(data)
+  if (problem) throw new APIError("BAD_REQUEST", { message: problem })
+}
+
 const extraTrustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
   .split(",")
   .map((origin) => origin.trim())
@@ -55,6 +64,7 @@ export const auth = betterAuth({
     user: {
       create: {
         async before(user) {
+          assertUserFieldsWithinLimits(user)
           const existingUsers = await sqlConn
             .select({ id: schema.users.id })
             .from(schema.users)
@@ -70,6 +80,11 @@ export const auth = betterAuth({
               banReason: banned ? "Pending admin approval" : null,
             },
           }
+        },
+      },
+      update: {
+        async before(user) {
+          assertUserFieldsWithinLimits(user)
         },
       },
       delete: {

@@ -15,6 +15,7 @@ import {
   type ImageConfirmValues,
 } from "@/lib/schema"
 import { createUploadUrl, objectSize, deleteObject } from "@/lib/s3"
+import { CATEGORY_NAME_MAX } from "@/lib/limits"
 import {
   IMAGE_TYPES,
   MAX_IMAGES_PER_ITEM,
@@ -32,6 +33,11 @@ export async function createCategory(name: string) {
 
   const trimmed = name.trim()
   if (!trimmed) throw new Error("Category name is required")
+  if (trimmed.length > CATEGORY_NAME_MAX) {
+    throw new Error(
+      `Category name must be ${CATEGORY_NAME_MAX} characters or less`
+    )
+  }
 
   const findExisting = async () => {
     const [row] = await sqlConn

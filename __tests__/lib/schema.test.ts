@@ -10,6 +10,7 @@ import {
   editUserSchema,
   emailFormSchema,
   filterFormSchema,
+  forgotPasswordSchema,
   imageConfirmSchema,
   imageRequestSchema,
   itemFormSchema,
@@ -30,6 +31,11 @@ const issues = (result: Result) =>
   }))
 
 const messages = (result: Result) => issues(result).map((i) => i.message)
+
+const emailOfLength = (length: number) => {
+  const domain = `${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.`
+  return `a@${domain}${"e".repeat(length - 2 - domain.length)}`
+}
 
 const UUID = "3f2b8c1e-9d4a-4e6b-8a7c-1d2e3f4a5b6c"
 const OTHER_UUID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
@@ -140,6 +146,20 @@ describe("itemFormSchema", () => {
       expect(parse({ name: undefined }).success).toBe(false)
       expect(parse({ name: 5 }).success).toBe(false)
     })
+
+    it("allows up to 80 characters", () => {
+      expect(parse({ name: "n".repeat(80) }).success).toBe(true)
+    })
+
+    it("rejects more than 80 characters", () => {
+      expect(issues(parse({ name: "n".repeat(81) }))).toEqual([
+        { path: "name", message: "Name must be 80 characters or less" },
+      ])
+    })
+
+    it("counts the length after trimming", () => {
+      expect(parse({ name: ` ${"n".repeat(80)} ` }).success).toBe(true)
+    })
   })
 
   describe("category", () => {
@@ -182,6 +202,27 @@ describe("itemFormSchema", () => {
 
     it("only demands a new name for the NEW_CATEGORY sentinel", () => {
       expect(parse({ categoryId: "new_category" }).success).toBe(true)
+    })
+
+    it("allows a new category name of up to 40 characters", () => {
+      const result = parse({
+        categoryId: NEW_CATEGORY,
+        newCategoryName: "c".repeat(40),
+      })
+      expect(result.success).toBe(true)
+    })
+
+    it("rejects a new category name of more than 40 characters", () => {
+      const result = parse({
+        categoryId: NEW_CATEGORY,
+        newCategoryName: "c".repeat(41),
+      })
+      expect(issues(result)).toEqual([
+        {
+          path: "newCategoryName",
+          message: "Category name must be 40 characters or less",
+        },
+      ])
     })
   })
 
@@ -446,6 +487,16 @@ describe("personalFormSchema", () => {
   it("rejects a missing name", () => {
     expect(parse(undefined).success).toBe(false)
   })
+
+  it("allows up to 80 characters", () => {
+    expect(parse("n".repeat(80)).success).toBe(true)
+  })
+
+  it("rejects more than 80 characters", () => {
+    expect(issues(parse("n".repeat(81)))).toEqual([
+      { path: "name", message: "Name must be 80 characters or less" },
+    ])
+  })
 })
 
 describe("emailFormSchema", () => {
@@ -473,6 +524,16 @@ describe("emailFormSchema", () => {
 
   it("rejects a missing email", () => {
     expect(parse(undefined).success).toBe(false)
+  })
+
+  it("allows an address of 254 characters", () => {
+    expect(parse(emailOfLength(254)).success).toBe(true)
+  })
+
+  it("rejects an address of 255 characters", () => {
+    expect(messages(parse(emailOfLength(255)))).toContain(
+      "Email must be 254 characters or less"
+    )
   })
 })
 
@@ -610,5 +671,49 @@ describe("editUserSchema", () => {
   it("requires both fields", () => {
     expect(parse({ name: undefined }).success).toBe(false)
     expect(parse({ email: undefined }).success).toBe(false)
+  })
+
+  it("allows a name of 80 characters and an email of 254", () => {
+    expect(
+      parse({ name: "n".repeat(80), email: emailOfLength(254) }).success
+    ).toBe(true)
+  })
+
+  it("rejects a name of more than 80 characters", () => {
+    expect(issues(parse({ name: "n".repeat(81) }))).toEqual([
+      { path: "name", message: "Name must be 80 characters or less" },
+    ])
+  })
+
+  it("rejects an email of more than 254 characters", () => {
+    expect(issues(parse({ email: emailOfLength(255) }))).toEqual([
+      { path: "email", message: "Email must be 254 characters or less" },
+    ])
+  })
+})
+
+describe("forgotPasswordSchema", () => {
+  const parse = (email: unknown) => forgotPasswordSchema.safeParse({ email })
+
+  it("accepts and trims an email", () => {
+    expect(parse("  user@example.com ").data).toEqual({
+      email: "user@example.com",
+    })
+  })
+
+  it("rejects an email that is not valid", () => {
+    expect(issues(parse("nope"))).toEqual([
+      { path: "email", message: "Invalid email address" },
+    ])
+  })
+
+  it("allows an address of 254 characters", () => {
+    expect(parse(emailOfLength(254)).success).toBe(true)
+  })
+
+  it("rejects an address of 255 characters", () => {
+    expect(issues(parse(emailOfLength(255)))).toEqual([
+      { path: "email", message: "Email must be 254 characters or less" },
+    ])
   })
 })

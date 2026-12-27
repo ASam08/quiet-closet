@@ -30,6 +30,11 @@ const password = () => screen.getByLabelText(/^Password/, { selector: "input" })
 const confirm = () => screen.getByLabelText("Confirm Password")
 const submit = () => screen.getByRole("button", { name: /^Creat/ })
 
+const emailOfLength = (length: number) => {
+  const domain = `${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(63)}.`
+  return `a@${domain}${"e".repeat(length - 2 - domain.length)}`
+}
+
 type Values = {
   name?: string
   email?: string
@@ -233,6 +238,36 @@ describe("SignupForm", () => {
       render(<SignupForm />)
       await signUpWith({ name: "   " })
       expect(await screen.findByText("Name is required")).toBeVisible()
+      expect(signUp).not.toHaveBeenCalled()
+    })
+
+    it("accepts a name of 80 characters", async () => {
+      render(<SignupForm />)
+      await signUpWith({ name: "n".repeat(80) })
+      await waitFor(() => expect(signUp).toHaveBeenCalledTimes(1))
+    })
+
+    it("rejects a name of more than 80 characters", async () => {
+      render(<SignupForm />)
+      await signUpWith({ name: "n".repeat(81) })
+      expect(
+        await screen.findByText("Name must be 80 characters or less")
+      ).toBeVisible()
+      expect(signUp).not.toHaveBeenCalled()
+    })
+
+    it("accepts an email address of 254 characters", async () => {
+      render(<SignupForm />)
+      await signUpWith({ email: emailOfLength(254) })
+      await waitFor(() => expect(signUp).toHaveBeenCalledTimes(1))
+    })
+
+    it("rejects an email address of more than 254 characters", async () => {
+      render(<SignupForm />)
+      await signUpWith({ email: emailOfLength(255) })
+      expect(
+        await screen.findByText("Email must be 254 characters or less")
+      ).toBeVisible()
       expect(signUp).not.toHaveBeenCalled()
     })
 
