@@ -826,3 +826,163 @@ describe("deleteItemImage", () => {
     )
   })
 })
+describe("quotas", () => {
+  const ITEMS = "MAX_ITEMS_PER_USER"
+  const CATEGORIES = "MAX_CATEGORIES_PER_USER"
+
+  const seedItems = async (userId: string, count: number) => {
+    const rows = Array.from({ length: count }, (_, i) => ({
+      name: `Item ${i}`,
+      userId,
+    }))
+    return db().insert(schema.items).values(rows).returning()
+  }
+
+  const seedCategories = async (userId: string | null, names: string[]) =>
+    db()
+      .insert(schema.categories)
+      .values(names.map((name) => ({ name, userId })))
+      .returning()
+
+  beforeEach(() => {
+    delete process.env[ITEMS]
+    delete process.env[CATEGORIES]
+  })
+
+  afterAll(() => {
+    delete process.env[ITEMS]
+    delete process.env[CATEGORIES]
+  })
+
+  describe("items", () => {
+    it("allows a user up to the default of 1000 and then refuses", async () => {
+      await seedItems(USER, 999)
+      await expect(createItem(form())).resolves.toBeDefined()
+      await expect(createItem(form())).rejects.toThrow(
+        "You have reached the limit of 1000 items"
+      )
+      expect(await allItems()).toHaveLength(1000)
+    })
+
+    it("uses the limit from the environment instead", async () => {
+      process.env[ITEMS] = "3"
+      await seedItems(USER, 2)
+      await expect(createItem(form())).resolves.toBeDefined()
+      await expect(createItem(form())).rejects.toThrow(
+        "You have reached the limit of 3 items"
+      )
+    })
+
+    it("has no limit when the environment says 0", async () => {
+      process.env[ITEMS] = "0"
+      await seedItems(USER, 1000)
+      await expect(createItem(form())).resolves.toBeDefined()
+    })
+
+    it("uses the default when the setting is blank", async () => {
+      process.env[ITEMS] = ""
+      await seedItems(USER, 1000)
+      await expect(createItem(form())).rejects.toThrow("limit of 1000 items")
+    })
+
+    it("does not count other people's items", async () => {
+      process.env[ITEMS] = "2"
+      await seedItems(OTHER, 5)
+      await expect(createItem(form())).resolves.toBeDefined()
+    })
+
+    it("lets someone add an item again after deleting one", async () => {
+      process.env[ITEMS] = "2"
+      const items = await seedItems(USER, 2)
+      await expect(createItem(form())).rejects.toThrow("limit of 2 items")
+      await deleteItem(items[0].id)
+      await expect(createItem(form())).resolves.toBeDefined()
+    })
+
+    it("still lets someone edit items when they are over a lowered limit", async () => {
+      process.env[ITEMS] = "1"
+      const items = await seedItems(USER, 3)
+      await expect(
+        updateItem(items[0].id, form({ name: "Renamed" }))
+      ).resolves.toMatchObject({ name: "Renamed" })
+    })
+
+    it("creates no category when the item is refused", async () => {
+      process.env[ITEMS] = "1"
+      await seedItems(USER, 1)
+      await createItem(form()).catch(() => {})
+      expect(await allCategories()).toHaveLength(0)
+    })
+  })
+
+  describe("categories", () => {
+    it("allows a user up to the default of 100 and then refuses", async () => {
+      await seedCategories(
+        USER,
+        Array.from({ length: 99 }, (_, i) => `Cat ${i}`)
+      )
+      await expect(createCategory("Last one")).resolves.toBeDefined()
+      await expect(createCategory("One too many")).rejects.toThrow(
+        "You have reached the limit of 100 categories"
+      )
+    })
+
+    it("uses the limit from the environment instead", async () => {
+      process.env[CATEGORIES] = "2"
+      await seedCategories(USER, ["A"])
+      await expect(createCategory("B")).resolves.toBeDefined()
+      await expect(createCategory("C")).rejects.toThrow(
+        "You have reached the limit of 2 categories"
+      )
+      expect(await allCategories()).toHaveLength(2)
+    })
+
+    it("has no limit when the environment says 0", async () => {
+      process.env[CATEGORIES] = "0"
+      await seedCategories(
+        USER,
+        Array.from({ length: 100 }, (_, i) => `Cat ${i}`)
+      )
+      await expect(createCategory("Another")).resolves.toBeDefined()
+    })
+
+    it("still returns an existing category when at the limit", async () => {
+      process.env[CATEGORIES] = "2"
+      const [existing] = await seedCategories(USER, ["A", "B"])
+      await expect(createCategory("a")).resolves.toMatchObject({
+        id: existing.id,
+      })
+    })
+
+    it("does not count the shared default categories", async () => {
+      process.env[CATEGORIES] = "2"
+      await seedCategories(null, ["Shoes", "Hats", "Coats"])
+      await seedCategories(USER, ["A"])
+      await expect(createCategory("B")).resolves.toBeDefined()
+    })
+
+    it("does not count other people's categories", async () => {
+      process.env[CATEGORIES] = "2"
+      await seedCategories(OTHER, ["A", "B", "C"])
+      await expect(createCategory("D")).resolves.toBeDefined()
+    })
+
+    it("applies when an item creates its category, and saves no item", async () => {
+      process.env[CATEGORIES] = "1"
+      await seedCategories(USER, ["A"])
+      await expect(createItem(form())).rejects.toThrow(
+        "You have reached the limit of 1 categories"
+      )
+      expect(await allItems()).toHaveLength(0)
+    })
+
+    it("applies when an update creates a category", async () => {
+      process.env[CATEGORIES] = "1"
+      await seedCategories(USER, ["A"])
+      const item = await seedItem()
+      await expect(
+        updateItem(item.id, form({ newCategoryName: "Fresh" }))
+      ).rejects.toThrow("limit of 1 categories")
+    })
+  })
+})

@@ -16,6 +16,7 @@ import {
 } from "@/lib/schema"
 import { createUploadUrl, objectSize, deleteObject } from "@/lib/s3"
 import { CATEGORY_NAME_MAX } from "@/lib/limits"
+import { assertUnderQuota } from "@/lib/quotas"
 import {
   IMAGE_TYPES,
   MAX_IMAGES_PER_ITEM,
@@ -59,6 +60,10 @@ export async function createCategory(name: string) {
   const existing = await findExisting()
   if (existing) return existing
 
+  await assertUnderQuota(userId, "categories", () =>
+    sqlConn.$count(schema.categories, eq(schema.categories.userId, userId))
+  )
+
   const [inserted] = await sqlConn
     .insert(schema.categories)
     .values({ name: trimmed, userId })
@@ -74,6 +79,9 @@ export async function createCategory(name: string) {
 export async function createItem(input: ItemFormValues) {
   const userId = await retrieveUserId()
   const data = itemFormSchema.parse(input)
+  await assertUnderQuota(userId, "items", () =>
+    sqlConn.$count(schema.items, eq(schema.items.userId, userId))
+  )
   const categoryId = await resolveCategoryId(userId, data)
 
   try {
