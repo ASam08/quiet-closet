@@ -25,3 +25,14 @@ export type WardrobeItem = {
 export type SortDirection = "asc" | "desc"
 
 export type UserRole = "user" | "admin"
+
+export type QuotaUsage = {
+  used: number
+  // null means unlimited
+  limit: number | null
+}
+
+export type QuotaStatus = {
+  items: QuotaUsage
+  categories: QuotaUsage
+}

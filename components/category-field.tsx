@@ -11,6 +11,8 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox"
+import { LimitHint } from "@/components/limit-reached"
+import { useQuota } from "@/components/quota-provider"
 import { NEW_CATEGORY } from "@/lib/constants"
 import type { ItemFormValues } from "@/lib/schema"
 
@@ -45,23 +47,29 @@ export function CategoryField({
     setQuery(selected?.name ?? "")
   }
 
+  const quota = useQuota("categories")
   const typed = query.trim()
-  const options = React.useMemo<Option[]>(() => {
-    const base: Option[] = pending ? [...categories, pending] : categories
-    const taken = base.some(
-      (c) => c.name.trim().toLowerCase() === typed.toLowerCase()
-    )
-    return typed && !taken
-      ? [
-          ...base,
-          {
-            id: `create:${typed}`,
-            name: `Create "${typed}"`,
-            creatable: typed,
-          },
-        ]
-      : base
-  }, [categories, pending, typed])
+  const base = React.useMemo<Option[]>(
+    () => (pending ? [...categories, pending] : categories),
+    [categories, pending]
+  )
+  const wouldCreate =
+    !!typed &&
+    !base.some((c) => c.name.trim().toLowerCase() === typed.toLowerCase())
+  const options = React.useMemo<Option[]>(
+    () =>
+      wouldCreate && !quota.reached
+        ? [
+            ...base,
+            {
+              id: `create:${typed}`,
+              name: `Create "${typed}"`,
+              creatable: typed,
+            },
+          ]
+        : base,
+    [base, wouldCreate, quota.reached, typed]
+  )
 
   function handleChange(option: Option | null) {
     if (option?.creatable) {
@@ -94,7 +102,11 @@ export function CategoryField({
           autoComplete="off"
         />
         <ComboboxContent>
-          <ComboboxEmpty>No categories found</ComboboxEmpty>
+          <ComboboxEmpty>
+            {wouldCreate && quota.reached
+              ? "No matching category. New ones can't be created."
+              : "No categories found"}
+          </ComboboxEmpty>
           <ComboboxList>
             {(option: Option) => (
               <ComboboxItem key={option.id} value={option}>
@@ -104,6 +116,7 @@ export function CategoryField({
           </ComboboxList>
         </ComboboxContent>
       </Combobox>
+      {quota.reached && <LimitHint name="categories" limit={quota.limit!} />}
       {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
     </Field>
   )

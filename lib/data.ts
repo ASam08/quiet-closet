@@ -5,7 +5,8 @@ import * as schema from "@/db/schema"
 import { eq, or, isNull, asc } from "drizzle-orm"
 import { createDownloadUrl } from "@/lib/s3"
 import { retrieveUserId } from "@/lib/actions"
-import { WardrobeItem } from "@/lib/definitions"
+import { QuotaStatus, WardrobeItem } from "@/lib/definitions"
+import { getUserQuotas } from "@/lib/quotas"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
 
@@ -65,6 +66,24 @@ export async function retrieveItems(): Promise<WardrobeItem[]> {
     )
   } catch (error) {
     console.error("Error retrieving items:", error)
+    throw error
+  }
+}
+
+export async function retrieveQuotaStatus(): Promise<QuotaStatus> {
+  const userId = await retrieveUserId()
+  try {
+    const [limits, items, categories] = await Promise.all([
+      getUserQuotas(userId),
+      sqlConn.$count(schema.items, eq(schema.items.userId, userId)),
+      sqlConn.$count(schema.categories, eq(schema.categories.userId, userId)),
+    ])
+    return {
+      items: { used: items, limit: limits.items },
+      categories: { used: categories, limit: limits.categories },
+    }
+  } catch (error) {
+    console.error("Error retrieving quota status:", error)
     throw error
   }
 }

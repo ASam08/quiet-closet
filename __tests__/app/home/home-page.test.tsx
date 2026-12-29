@@ -3,7 +3,11 @@ import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import HomePage from "@/app/home/page"
 import { auth } from "@/lib/auth"
-import { retrieveCategories, retrieveItems } from "@/lib/data"
+import {
+  retrieveCategories,
+  retrieveItems,
+  retrieveQuotaStatus,
+} from "@/lib/data"
 import { makeItem } from "@/__tests__/helpers/fixtures"
 
 jest.mock("next/navigation", () =>
@@ -16,6 +20,18 @@ jest.mock("@/lib/auth", () => ({
 jest.mock("@/lib/data", () => ({
   retrieveCategories: jest.fn(),
   retrieveItems: jest.fn(),
+  retrieveQuotaStatus: jest.fn(),
+}))
+jest.mock("@/components/quota-provider", () => ({
+  QuotaProvider: (props: { status: unknown; children: React.ReactNode }) =>
+    require("react").createElement(
+      "div",
+      {
+        "data-testid": "quota-provider",
+        "data-status": JSON.stringify(props.status),
+      },
+      props.children
+    ),
 }))
 jest.mock("@/components/item-dialog", () => ({
   ItemDialog: (props: { calledType: string; categories: unknown }) =>
@@ -48,6 +64,10 @@ const categories = [
   { id: "cat-1", name: "Tops" },
   { id: "cat-2", name: "Bottoms" },
 ]
+const quota = {
+  items: { used: 4, limit: 5 },
+  categories: { used: 1, limit: null },
+}
 const items = [makeItem({ id: "a" }), makeItem({ id: "b", name: "Jeans" })]
 
 describe("home page", () => {
@@ -62,6 +82,7 @@ describe("home page", () => {
       .mockReset()
       .mockResolvedValue(categories as never)
     jest.mocked(retrieveItems).mockReset().mockResolvedValue(items)
+    jest.mocked(retrieveQuotaStatus).mockReset().mockResolvedValue(quota)
   })
 
   it("looks the session up with the request headers", async () => {
@@ -82,6 +103,7 @@ describe("home page", () => {
       await expect(HomePage()).rejects.toThrow()
       expect(retrieveCategories).not.toHaveBeenCalled()
       expect(retrieveItems).not.toHaveBeenCalled()
+      expect(retrieveQuotaStatus).not.toHaveBeenCalled()
     })
   })
 
@@ -97,6 +119,19 @@ describe("home page", () => {
       await HomePage()
       expect(retrieveCategories).toHaveBeenCalledTimes(1)
       expect(retrieveItems).toHaveBeenCalledTimes(1)
+    })
+
+    it("shares the quota status with everything on the page", async () => {
+      render(await HomePage())
+      const provider = screen.getByTestId("quota-provider")
+      expect(JSON.parse(provider.getAttribute("data-status")!)).toEqual(quota)
+      expect(provider).toContainElement(screen.getByTestId("item-dialog"))
+      expect(provider).toContainElement(screen.getByTestId("wardrobe-grid"))
+    })
+
+    it("loads the quota status once", async () => {
+      await HomePage()
+      expect(retrieveQuotaStatus).toHaveBeenCalledTimes(1)
     })
 
     it("renders the create dialog with the categories", async () => {
@@ -154,6 +189,11 @@ describe("home page", () => {
 
     it("fails when the items cannot be loaded", async () => {
       jest.mocked(retrieveItems).mockRejectedValue(new Error("db down"))
+      await expect(HomePage()).rejects.toThrow("db down")
+    })
+
+    it("fails when the quota status cannot be loaded", async () => {
+      jest.mocked(retrieveQuotaStatus).mockRejectedValue(new Error("db down"))
       await expect(HomePage()).rejects.toThrow("db down")
     })
 

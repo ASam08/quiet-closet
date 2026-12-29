@@ -6,6 +6,7 @@ import { headers } from "next/headers"
 import {
   retrieveCategories,
   retrieveItems,
+  retrieveQuotaStatus,
   verifyUserPassword,
 } from "@/lib/data"
 import {
@@ -323,6 +324,77 @@ describe("retrieveItems", () => {
     await expect(retrieveItems()).rejects.toThrow("signing failed")
     expect(errorSpy).toHaveBeenCalledWith(
       "Error retrieving items:",
+      expect.any(Error)
+    )
+  })
+})
+
+describe("retrieveQuotaStatus", () => {
+  beforeEach(() => {
+    delete process.env.MAX_ITEMS_PER_USER
+    delete process.env.MAX_CATEGORIES_PER_USER
+  })
+
+  afterEach(() => {
+    delete process.env.MAX_ITEMS_PER_USER
+    delete process.env.MAX_CATEGORIES_PER_USER
+  })
+
+  it("rejects callers who are not signed in", async () => {
+    signInAs(null)
+    await expect(retrieveQuotaStatus()).rejects.toThrow("not authenticated")
+  })
+
+  it("reports nothing used for a new account", async () => {
+    const status = await retrieveQuotaStatus()
+    expect(status.items.used).toBe(0)
+    expect(status.categories.used).toBe(0)
+  })
+
+  it("counts the caller's items and categories", async () => {
+    await seedItem()
+    await seedItem({ name: "Jeans" })
+    await seedCategory("Tops", USER)
+    const status = await retrieveQuotaStatus()
+    expect(status.items.used).toBe(2)
+    expect(status.categories.used).toBe(1)
+  })
+
+  it("ignores other users' items and categories", async () => {
+    await seedItem({ userId: OTHER })
+    await seedCategory("Theirs", OTHER)
+    const status = await retrieveQuotaStatus()
+    expect(status.items.used).toBe(0)
+    expect(status.categories.used).toBe(0)
+  })
+
+  it("does not count the shared categories that belong to nobody", async () => {
+    await seedCategory("Shoes", null)
+    const status = await retrieveQuotaStatus()
+    expect(status.categories.used).toBe(0)
+  })
+
+  it("reports the configured limits", async () => {
+    process.env.MAX_ITEMS_PER_USER = "7"
+    process.env.MAX_CATEGORIES_PER_USER = "3"
+    const status = await retrieveQuotaStatus()
+    expect(status.items.limit).toBe(7)
+    expect(status.categories.limit).toBe(3)
+  })
+
+  it("reports a limit of null when a quota is unlimited", async () => {
+    process.env.MAX_ITEMS_PER_USER = "0"
+    process.env.MAX_CATEGORIES_PER_USER = "0"
+    const status = await retrieveQuotaStatus()
+    expect(status.items.limit).toBeNull()
+    expect(status.categories.limit).toBeNull()
+  })
+
+  it("logs and rethrows when a query fails", async () => {
+    jest.spyOn(db(), "$count").mockRejectedValue(new Error("db down"))
+    await expect(retrieveQuotaStatus()).rejects.toThrow("db down")
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Error retrieving quota status:",
       expect.any(Error)
     )
   })

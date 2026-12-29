@@ -19,6 +19,8 @@ import {
   SelectItem,
 } from "@/components/ui/select"
 import { CategoryField } from "@/components/category-field"
+import { LimitReached } from "@/components/limit-reached"
+import { useQuota } from "@/components/quota-provider"
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { capitalise, cn } from "@/lib/utils"
 import { seasonEnum } from "@/db/schema"
@@ -64,6 +66,7 @@ export function ItemDialog({
   | { calledType: "edit"; existingItem: WardrobeItem }
 )) {
   const router = useRouter()
+  const itemQuota = useQuota("items")
   const [open, setOpen] = useState(false)
   const form = useForm<ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
@@ -81,6 +84,7 @@ export function ItemDialog({
 
   const hasExistingImage = calledType === "edit" && !!existingItem.thumbUrl
   const replacing = !!image
+  const atItemLimit = calledType === "create" && itemQuota.reached && !savedItem
 
   useEffect(() => {
     return () => {
@@ -239,236 +243,251 @@ export function ItemDialog({
         }
       />
       <DialogContent>
-        <form id="item-form" onSubmit={(e) => form.handleSubmit(onSubmit)(e)}>
-          {" "}
-          <Card className="-m-(--card-spacing)">
-            <CardHeader>
-              <CardTitle>
-                {calledType === "create" ? "Create Item" : "Edit Item"}
-              </CardTitle>
-            </CardHeader>
-            {savedItem ? (
-              <CardContent className="space-y-4">
-                <p>
-                  “{savedItem.name}” was saved, but its image didn’t upload.
-                </p>
-                {image && (
-                  // eslint-disable-next-line @next/next/no-img-element -- blob: URL
-                  <img
-                    src={image.previewUrl}
-                    alt="Image to upload"
-                    className="h-24 rounded border object-cover"
-                  />
-                )}
-                {imageError && (
-                  <p className="text-sm text-destructive">{imageError}</p>
-                )}
-              </CardContent>
-            ) : (
-              <CardContent className="max-h-[80dvh] space-y-4 overflow-y-auto">
-                <Controller
-                  name="name"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="item-name">Item Name</FieldLabel>
-                      <Input
-                        {...field}
-                        id="item-name"
-                        aria-invalid={fieldState.invalid}
-                        placeholder=""
-                        autoComplete="off"
-                        required
-                      />
-                      {fieldState.invalid && (
-                        <FieldError errors={[fieldState.error]} />
-                      )}
-                    </Field>
-                  )}
-                />
-                <CategoryField control={form.control} categories={categories} />
-                <Controller
-                  name="season"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="item-season">Season</FieldLabel>
-                      <Select
-                        items={seasons}
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        name={field.name}
-                      >
-                        <SelectTrigger id="item-season">
-                          <SelectValue placeholder="Select a season" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {seasons.map((season) => (
-                            <SelectItem key={season.value} value={season.value}>
-                              {season.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {fieldState.invalid && (
-                        <FieldError errors={[fieldState.error]} />
-                      )}
-                    </Field>
-                  )}
-                />
-                <Controller
-                  name="colours"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="item-colours">Colours</FieldLabel>
-                      <Select
-                        multiple
-                        items={colourOptions}
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        name={field.name}
-                      >
-                        <SelectTrigger id="item-colours">
-                          <SelectValue placeholder="Select colours" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {colourOptions.map((colour) => (
-                            <SelectItem key={colour.value} value={colour.value}>
-                              <span
-                                className="size-3 shrink-0 self-center rounded-full border"
-                                style={{ backgroundColor: colour.hex }}
-                              />
-                              {colour.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {fieldState.invalid && (
-                        <FieldError errors={[fieldState.error]} />
-                      )}
-                    </Field>
-                  )}
-                />
-                {hasExistingImage && (
-                  <Field>
-                    <FieldLabel>Image</FieldLabel>
-                    <div className="flex items-center gap-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- presigned S3 URL */}
-                      <img
-                        src={existingItem!.thumbUrl!}
-                        alt={existingItem!.name}
-                        className={cn(
-                          "h-24 rounded border object-cover",
-                          (removeExisting || replacing) && "opacity-40"
-                        )}
-                      />
-                      {!replacing && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => setRemoveExisting((v) => !v)}
-                        >
-                          {removeExisting ? "Undo" : "Remove image"}
-                        </Button>
-                      )}
-                    </div>
-                    {removeExisting && (
-                      <p className="text-sm text-muted-foreground">
-                        The image will be removed when you save.
-                      </p>
-                    )}
-                    {replacing && (
-                      <p className="text-sm text-muted-foreground">
-                        This image will be replaced when you save.
-                      </p>
-                    )}
-                  </Field>
-                )}
-
-                {(calledType === "create" || !removeExisting) && (
-                  <Field data-invalid={!!imageError}>
-                    <FieldLabel htmlFor="item-image">
-                      {hasExistingImage ? "Replace image" : "Image (optional)"}
-                    </FieldLabel>
-                    <Input
-                      ref={fileInputRef}
-                      id="item-image"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={onFileChange}
-                      className="file:mr-3 file:h-full file:cursor-pointer file:rounded-md file:border-0 file:bg-primary file:px-2 file:text-primary-foreground"
-                    />
-                    {isPreparing && (
-                      <p className="text-sm text-muted-foreground">
-                        Preparing image…
-                      </p>
-                    )}
-                    {image && (
-                      <div className="flex items-center gap-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL, can't use next/image */}
-                        <img
-                          src={image.previewUrl}
-                          alt="Selected image preview"
-                          className="h-24 rounded border object-cover"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={clearImage}
-                        >
-                          {hasExistingImage ? "Keep current image" : "Remove"}
-                        </Button>
-                      </div>
-                    )}
-                    {imageError && (
-                      <p className="text-sm text-destructive">{imageError}</p>
-                    )}
-                  </Field>
-                )}
-              </CardContent>
-            )}
-            {form.formState.errors.root && (
-              <p className="px-6 text-sm text-destructive">
-                {form.formState.errors.root.message}
-              </p>
-            )}
-            <CardFooter>
+        {atItemLimit ? (
+          <LimitReached name="items" limit={itemQuota.limit!} />
+        ) : (
+          <form id="item-form" onSubmit={(e) => form.handleSubmit(onSubmit)(e)}>
+            {" "}
+            <Card className="-m-(--card-spacing)">
+              <CardHeader>
+                <CardTitle>
+                  {calledType === "create" ? "Create Item" : "Edit Item"}
+                </CardTitle>
+              </CardHeader>
               {savedItem ? (
-                <Field orientation="horizontal">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={finish}
-                    disabled={isRetrying}
-                  >
-                    Skip image
-                  </Button>
-                  <Button
-                    type="button"
-                    onClick={() => retryUpload(savedItem)}
-                    disabled={isRetrying}
-                  >
-                    {isRetrying ? "Uploading…" : "Retry upload"}
-                  </Button>
-                </Field>
+                <CardContent className="space-y-4">
+                  <p>
+                    “{savedItem.name}” was saved, but its image didn’t upload.
+                  </p>
+                  {image && (
+                    // eslint-disable-next-line @next/next/no-img-element -- blob: URL
+                    <img
+                      src={image.previewUrl}
+                      alt="Image to upload"
+                      className="h-24 rounded border object-cover"
+                    />
+                  )}
+                  {imageError && (
+                    <p className="text-sm text-destructive">{imageError}</p>
+                  )}
+                </CardContent>
               ) : (
-                <Field orientation="horizontal">
-                  <Button type="button" variant="outline" onClick={resetAll}>
-                    Reset
-                  </Button>
-                  <Button
-                    type="submit"
-                    form="item-form"
-                    disabled={form.formState.isSubmitting || isPreparing}
-                  >
-                    {calledType === "create" ? "Create" : "Update"}
-                  </Button>
-                </Field>
+                <CardContent className="max-h-[80dvh] space-y-4 overflow-y-auto">
+                  <Controller
+                    name="name"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="item-name">Item Name</FieldLabel>
+                        <Input
+                          {...field}
+                          id="item-name"
+                          aria-invalid={fieldState.invalid}
+                          placeholder=""
+                          autoComplete="off"
+                          required
+                        />
+                        {fieldState.invalid && (
+                          <FieldError errors={[fieldState.error]} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                  <CategoryField
+                    control={form.control}
+                    categories={categories}
+                  />
+                  <Controller
+                    name="season"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="item-season">Season</FieldLabel>
+                        <Select
+                          items={seasons}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          name={field.name}
+                        >
+                          <SelectTrigger id="item-season">
+                            <SelectValue placeholder="Select a season" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {seasons.map((season) => (
+                              <SelectItem
+                                key={season.value}
+                                value={season.value}
+                              >
+                                {season.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {fieldState.invalid && (
+                          <FieldError errors={[fieldState.error]} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                  <Controller
+                    name="colours"
+                    control={form.control}
+                    render={({ field, fieldState }) => (
+                      <Field data-invalid={fieldState.invalid}>
+                        <FieldLabel htmlFor="item-colours">Colours</FieldLabel>
+                        <Select
+                          multiple
+                          items={colourOptions}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          name={field.name}
+                        >
+                          <SelectTrigger id="item-colours">
+                            <SelectValue placeholder="Select colours" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {colourOptions.map((colour) => (
+                              <SelectItem
+                                key={colour.value}
+                                value={colour.value}
+                              >
+                                <span
+                                  className="size-3 shrink-0 self-center rounded-full border"
+                                  style={{ backgroundColor: colour.hex }}
+                                />
+                                {colour.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {fieldState.invalid && (
+                          <FieldError errors={[fieldState.error]} />
+                        )}
+                      </Field>
+                    )}
+                  />
+                  {hasExistingImage && (
+                    <Field>
+                      <FieldLabel>Image</FieldLabel>
+                      <div className="flex items-center gap-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- presigned S3 URL */}
+                        <img
+                          src={existingItem!.thumbUrl!}
+                          alt={existingItem!.name}
+                          className={cn(
+                            "h-24 rounded border object-cover",
+                            (removeExisting || replacing) && "opacity-40"
+                          )}
+                        />
+                        {!replacing && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setRemoveExisting((v) => !v)}
+                          >
+                            {removeExisting ? "Undo" : "Remove image"}
+                          </Button>
+                        )}
+                      </div>
+                      {removeExisting && (
+                        <p className="text-sm text-muted-foreground">
+                          The image will be removed when you save.
+                        </p>
+                      )}
+                      {replacing && (
+                        <p className="text-sm text-muted-foreground">
+                          This image will be replaced when you save.
+                        </p>
+                      )}
+                    </Field>
+                  )}
+
+                  {(calledType === "create" || !removeExisting) && (
+                    <Field data-invalid={!!imageError}>
+                      <FieldLabel htmlFor="item-image">
+                        {hasExistingImage
+                          ? "Replace image"
+                          : "Image (optional)"}
+                      </FieldLabel>
+                      <Input
+                        ref={fileInputRef}
+                        id="item-image"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        onChange={onFileChange}
+                        className="file:mr-3 file:h-full file:cursor-pointer file:rounded-md file:border-0 file:bg-primary file:px-2 file:text-primary-foreground"
+                      />
+                      {isPreparing && (
+                        <p className="text-sm text-muted-foreground">
+                          Preparing image…
+                        </p>
+                      )}
+                      {image && (
+                        <div className="flex items-center gap-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- blob: URL, can't use next/image */}
+                          <img
+                            src={image.previewUrl}
+                            alt="Selected image preview"
+                            className="h-24 rounded border object-cover"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={clearImage}
+                          >
+                            {hasExistingImage ? "Keep current image" : "Remove"}
+                          </Button>
+                        </div>
+                      )}
+                      {imageError && (
+                        <p className="text-sm text-destructive">{imageError}</p>
+                      )}
+                    </Field>
+                  )}
+                </CardContent>
               )}
-            </CardFooter>
-          </Card>
-        </form>
+              {form.formState.errors.root && (
+                <p className="px-6 text-sm text-destructive">
+                  {form.formState.errors.root.message}
+                </p>
+              )}
+              <CardFooter>
+                {savedItem ? (
+                  <Field orientation="horizontal">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={finish}
+                      disabled={isRetrying}
+                    >
+                      Skip image
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => retryUpload(savedItem)}
+                      disabled={isRetrying}
+                    >
+                      {isRetrying ? "Uploading…" : "Retry upload"}
+                    </Button>
+                  </Field>
+                ) : (
+                  <Field orientation="horizontal">
+                    <Button type="button" variant="outline" onClick={resetAll}>
+                      Reset
+                    </Button>
+                    <Button
+                      type="submit"
+                      form="item-form"
+                      disabled={form.formState.isSubmitting || isPreparing}
+                    >
+                      {calledType === "create" ? "Create" : "Update"}
+                    </Button>
+                  </Field>
+                )}
+              </CardFooter>
+            </Card>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   )

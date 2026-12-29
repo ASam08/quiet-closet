@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { CategoryField } from "@/components/category-field"
+import { QuotaProvider } from "@/components/quota-provider"
 import { NEW_CATEGORY } from "@/lib/constants"
 import { itemFormSchema, type ItemFormValues } from "@/lib/schema"
 
@@ -95,6 +96,19 @@ async function open(user: User) {
 
 function optionNames() {
   return screen.getAllByRole("option").map((o) => o.textContent)
+}
+
+function renderWithCategoryQuota(used: number, limit: number | null) {
+  return render(
+    <QuotaProvider
+      status={{
+        items: { used: 0, limit: null },
+        categories: { used, limit },
+      }}
+    >
+      <Harness />
+    </QuotaProvider>
+  )
 }
 
 async function save(user: User) {
@@ -392,6 +406,114 @@ describe("CategoryField", () => {
       expect(box).toHaveValue("half")
       await user.click(screen.getByText("Clear form"))
       await waitFor(() => expect(box).toHaveValue(""))
+    })
+  })
+
+  describe("category limit", () => {
+    it("still offers to create a category under the limit", async () => {
+      const user = userEvent.setup()
+      renderWithCategoryQuota(2, 3)
+      await user.type(input(), "Hats")
+      expect(
+        await screen.findByRole("option", { name: 'Create "Hats"' })
+      ).toBeVisible()
+      expect(screen.queryByRole("note")).toBeNull()
+    })
+
+    it("still offers to create a category when unlimited", async () => {
+      const user = userEvent.setup()
+      renderWithCategoryQuota(500, null)
+      await user.type(input(), "Hats")
+      expect(
+        await screen.findByRole("option", { name: 'Create "Hats"' })
+      ).toBeVisible()
+      expect(screen.queryByRole("note")).toBeNull()
+    })
+
+    it("replaces the create option with an explanation at the limit", async () => {
+      const user = userEvent.setup()
+      renderWithCategoryQuota(3, 3)
+      await user.type(input(), "Hats")
+      expect(screen.queryByRole("option", { name: 'Create "Hats"' })).toBeNull()
+      expect(screen.getByRole("note", { hidden: true })).toHaveTextContent(
+        "You've reached your limit of 3 categories, so new ones can't be created."
+      )
+    })
+
+    it("explains the limit before the user types anything", () => {
+      renderWithCategoryQuota(3, 3)
+      expect(screen.getByRole("note")).toHaveTextContent(
+        "You've reached your limit of 3 categories"
+      )
+    })
+
+    it("keeps explaining after the typed text is discarded", async () => {
+      const user = userEvent.setup()
+      renderWithCategoryQuota(3, 3)
+      await user.type(input(), "Hats")
+      await user.tab()
+      await waitFor(() => expect(input()).toHaveValue(""))
+      expect(screen.getByRole("note")).toBeVisible()
+    })
+
+    it("says why nothing matches when the typed text is new", async () => {
+      const user = userEvent.setup()
+      renderWithCategoryQuota(3, 3)
+      await user.type(input(), "sunhat")
+      expect(
+        await screen.findByText(
+          "No matching category. New ones can't be created."
+        )
+      ).toBeVisible()
+      expect(screen.queryByText("No categories found")).toBeNull()
+    })
+
+    it("keeps the plain empty message when there are no categories to pick", async () => {
+      const user = userEvent.setup()
+      render(
+        <QuotaProvider
+          status={{
+            items: { used: 0, limit: null },
+            categories: { used: 0, limit: null },
+          }}
+        >
+          <Harness list={[]} />
+        </QuotaProvider>
+      )
+      await user.click(input())
+      expect(await screen.findByText("No categories found")).toBeVisible()
+    })
+
+    it("keeps the plain empty message at the limit when nothing was typed", async () => {
+      const user = userEvent.setup()
+      render(
+        <QuotaProvider
+          status={{
+            items: { used: 0, limit: null },
+            categories: { used: 3, limit: 3 },
+          }}
+        >
+          <Harness list={[]} />
+        </QuotaProvider>
+      )
+      await user.click(input())
+      expect(await screen.findByText("No categories found")).toBeVisible()
+    })
+
+    it("lists the matches when the typed text matches existing categories", async () => {
+      const user = userEvent.setup()
+      renderWithCategoryQuota(3, 3)
+      await user.type(input(), "tops")
+      expect(await screen.findByRole("option", { name: "Tops" })).toBeVisible()
+      expect(screen.queryByText(/No matching category/)).toBeNull()
+    })
+
+    it("still lets the user choose an existing category", async () => {
+      const user = userEvent.setup()
+      renderWithCategoryQuota(3, 3)
+      await open(user)
+      await user.click(screen.getByRole("option", { name: "Bottoms" }))
+      expect(input()).toHaveValue("Bottoms")
     })
   })
 })
