@@ -5,20 +5,39 @@ import * as schema from "@/db/schema"
 import { eq, or, isNull, asc } from "drizzle-orm"
 import { createDownloadUrl } from "@/lib/s3"
 import { retrieveUserId } from "@/lib/actions"
-import { QuotaStatus, WardrobeItem } from "@/lib/definitions"
+import {
+  PasswordVerification,
+  QuotaStatus,
+  WardrobeItem,
+} from "@/lib/definitions"
 import { getUserQuotas } from "@/lib/quotas"
 import { auth } from "@/lib/auth"
 import { headers } from "next/headers"
+import { passwordVerifyLimiter } from "@/lib/rate-limit"
 
-export async function verifyUserPassword(password: string) {
+export async function verifyUserPassword(
+  password: string
+): Promise<PasswordVerification> {
   try {
+    const userId = await retrieveUserId()
+
+    const limit = passwordVerifyLimiter.consume(userId)
+    if (!limit.allowed) {
+      return {
+        ok: false,
+        reason: "rate-limited",
+        retryAfterSeconds: limit.retryAfterSeconds,
+      }
+    }
+
     await auth.api.verifyPassword({
       body: { password },
       headers: await headers(),
     })
-    return true
+    passwordVerifyLimiter.reset(userId)
+    return { ok: true }
   } catch {
-    return false
+    return { ok: false, reason: "incorrect" }
   }
 }
 

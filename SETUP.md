@@ -194,6 +194,7 @@ Password reset links expire after one hour. The reset request always reports suc
 | `BETTER_AUTH_SECRET`                                                                  | yes         |                         | Session signing secret                                                                          |
 | `BETTER_AUTH_URL`                                                                     | Docker: yes | `http://localhost:3000` | Public URL of the app. `https://` turns on secure cookies.                                      |
 | `BETTER_AUTH_TRUSTED_ORIGINS`                                                         | no          |                         | Extra origins allowed to sign in (comma-separated)                                              |
+| `TRUSTED_PROXIES`                                                                     | no          |                         | Reverse proxy IPs or CIDRs to trust for client IPs (comma-separated). See Troubleshooting       |
 | `APPROVE_SIGNUPS`                                                                     | no          | `false`                 | `true` holds new accounts until an admin approves them                                          |
 | `MAX_ITEMS_PER_USER`                                                                  | no          | `100`                   | Most items each user can create (`0` means unlimited)                                           |
 | `MAX_CATEGORIES_PER_USER`                                                             | no          | `10`                    | Most custom categories each user can create (`0` means unlimited)                               |
@@ -224,3 +225,4 @@ Don't leave optional numeric settings blank in `.env` (an empty value can be rea
 | No "Forgot password?" link on the login page | `EMAIL_DOMAIN` or `RESEND_API_KEY` is missing or blank. Set both and restart the container (`docker compose up -d`).                          |
 | Reset email never arrives                    | Check `docker compose logs app` for Resend errors, confirm the domain is verified in Resend and that the API key can send, then look in spam. |
 | "Invalid origin" when signing in             | Add the address to `BETTER_AUTH_TRUSTED_ORIGINS`, or correct `BETTER_AUTH_URL`.                                                               |
+| Login rate limit hits everyone at once       | Log says "could not determine a client IP". Set `TRUSTED_PROXIES` to your proxy's address or Docker network (e.g. `172.18.0.0/16`).           |

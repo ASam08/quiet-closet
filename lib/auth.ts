@@ -22,6 +22,11 @@ const extraTrustedOrigins = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
   .map((origin) => origin.trim())
   .filter(Boolean)
 
+const trustedProxies = (process.env.TRUSTED_PROXIES ?? "")
+  .split(",")
+  .map((proxy) => proxy.trim())
+  .filter(Boolean)
+
 export const auth = betterAuth({
   database: drizzleAdapter(sqlConn, {
     provider: "pg",
@@ -129,6 +134,7 @@ export const auth = betterAuth({
       generateId: () => crypto.randomUUID(),
     },
     useSecureCookies: baseURL.startsWith("https"),
+    ipAddress: { trustedProxies },
   },
 
   trustedOrigins: [baseURL, ...extraTrustedOrigins],

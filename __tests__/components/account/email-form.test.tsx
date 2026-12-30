@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { toast } from "@/components/ui/toast"
 import { EmailForm } from "@/components/account/email-form"
 import { verifyUserPassword } from "@/lib/data"
+import type { PasswordVerification } from "@/lib/definitions"
 import { authClientMock, router } from "@/__tests__/helpers/mocks"
 
 jest.mock("next/navigation", () =>
@@ -31,6 +32,7 @@ const NEW_EMAIL = "new@example.com"
 let add: jest.SpyInstance
 
 const verifyMock = jest.mocked(verifyUserPassword)
+const incorrect: PasswordVerification = { ok: false, reason: "incorrect" }
 
 const emailInput = () => screen.getByLabelText("Email")
 const save = () => screen.getByRole("button", { name: "Save Changes" })
@@ -59,7 +61,7 @@ async function submitPassword(password = "hunter2") {
 
 beforeEach(() => {
   add = jest.spyOn(toast, "add").mockReturnValue("toast-id")
-  verifyMock.mockReset().mockResolvedValue(true)
+  verifyMock.mockReset().mockResolvedValue({ ok: true })
   authClientMock.changeEmail.mockReset().mockResolvedValue({ error: null })
 })
 
@@ -243,7 +245,7 @@ describe("EmailForm", () => {
     })
 
     it("shows an error and stays open when the password is wrong", async () => {
-      verifyMock.mockResolvedValue(false)
+      verifyMock.mockResolvedValue(incorrect)
       render(<EmailForm user={user} />)
       await openDialog()
       await submitPassword("wrong")
@@ -256,7 +258,9 @@ describe("EmailForm", () => {
     })
 
     it("lets the user try again after a wrong password", async () => {
-      verifyMock.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+      verifyMock
+        .mockResolvedValueOnce(incorrect)
+        .mockResolvedValueOnce({ ok: true })
       render(<EmailForm user={user} />)
       await openDialog()
       await submitPassword("wrong")
@@ -268,6 +272,47 @@ describe("EmailForm", () => {
         expect(authClientMock.changeEmail).toHaveBeenCalledTimes(1)
       )
       expect(verifyMock).toHaveBeenNthCalledWith(2, "right")
+    })
+
+    it.each([
+      [1, "1 minute"],
+      [60, "1 minute"],
+      [61, "2 minutes"],
+      [600, "10 minutes"],
+      [899, "15 minutes"],
+    ])(
+      "tells the user how long to wait when rate limited for %i seconds",
+      async (retryAfterSeconds, wait) => {
+        verifyMock.mockResolvedValue({
+          ok: false,
+          reason: "rate-limited",
+          retryAfterSeconds,
+        })
+        render(<EmailForm user={user} />)
+        await openDialog()
+        await submitPassword("hunter2")
+        expect(
+          await screen.findByText(`Too many attempts. Try again in ${wait}.`)
+        ).toBeVisible()
+        expect(screen.queryByText("Incorrect password")).toBeNull()
+      }
+    )
+
+    it("stays open and does not change the email when rate limited", async () => {
+      verifyMock.mockResolvedValue({
+        ok: false,
+        reason: "rate-limited",
+        retryAfterSeconds: 300,
+      })
+      render(<EmailForm user={user} />)
+      await openDialog()
+      await submitPassword("hunter2")
+      await screen.findByText(/Too many attempts/)
+      expect(passwordInput()).toHaveAttribute("aria-invalid", "true")
+      expect(dialog()).toBeInTheDocument()
+      expect(authClientMock.changeEmail).not.toHaveBeenCalled()
+      expect(add).not.toHaveBeenCalled()
+      expect(router.refresh).not.toHaveBeenCalled()
     })
   })
 
@@ -348,11 +393,11 @@ describe("EmailForm", () => {
   })
 
   describe("while the password is being checked", () => {
-    let finish: (verified: boolean) => void
+    let finish: (result: PasswordVerification) => void
 
     beforeEach(() => {
       verifyMock.mockReturnValue(
-        new Promise<boolean>((resolve) => (finish = resolve))
+        new Promise<PasswordVerification>((resolve) => (finish = resolve))
       )
     })
 
@@ -362,7 +407,7 @@ describe("EmailForm", () => {
       await submitPassword()
       await waitFor(() => expect(verify()).toBeDisabled())
       expect(dialogCancel()).toBeDisabled()
-      finish(false)
+      finish(incorrect)
       await screen.findByText("Incorrect password")
     })
 
@@ -373,7 +418,7 @@ describe("EmailForm", () => {
       await waitFor(() => expect(verify()).toBeDisabled())
       await userEvent.keyboard("{Escape}")
       expect(dialog()).toBeInTheDocument()
-      finish(false)
+      finish(incorrect)
       await screen.findByText("Incorrect password")
       expect(dialog()).toBeInTheDocument()
     })
@@ -383,7 +428,7 @@ describe("EmailForm", () => {
       await openDialog()
       await submitPassword()
       await waitFor(() => expect(verify()).toBeDisabled())
-      finish(false)
+      finish(incorrect)
       await screen.findByText("Incorrect password")
       await waitFor(() => expect(verify()).toBeEnabled())
       expect(dialogCancel()).toBeEnabled()

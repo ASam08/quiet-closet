@@ -54,9 +54,14 @@ export function EmailForm({ user }: { user: User }) {
   }
 
   async function onVerify({ password }: VerifyPasswordValues) {
-    const verified = await verifyUserPassword(password)
-    if (!verified) {
-      verifyForm.setError("password", { message: "Incorrect password" })
+    const result = await verifyUserPassword(password)
+    if (!result.ok) {
+      let message = "Incorrect password"
+      if (result.reason === "rate-limited") {
+        const minutes = Math.ceil(result.retryAfterSeconds / 60)
+        message = `Too many attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`
+      }
+      verifyForm.setError("password", { message })
       return
     }
     const ok = await runAuthAction(
