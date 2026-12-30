@@ -855,13 +855,13 @@ describe("quotas", () => {
   })
 
   describe("items", () => {
-    it("allows a user up to the default of 1000 and then refuses", async () => {
-      await seedItems(USER, 999)
+    it("allows a user up to the default of 100 and then refuses", async () => {
+      await seedItems(USER, 99)
       await expect(createItem(form())).resolves.toBeDefined()
       await expect(createItem(form())).rejects.toThrow(
-        "You have reached the limit of 1000 items"
+        "You have reached the limit of 100 items"
       )
-      expect(await allItems()).toHaveLength(1000)
+      expect(await allItems()).toHaveLength(100)
     })
 
     it("uses the limit from the environment instead", async () => {
@@ -875,14 +875,14 @@ describe("quotas", () => {
 
     it("has no limit when the environment says 0", async () => {
       process.env[ITEMS] = "0"
-      await seedItems(USER, 1000)
+      await seedItems(USER, 100)
       await expect(createItem(form())).resolves.toBeDefined()
     })
 
     it("uses the default when the setting is blank", async () => {
       process.env[ITEMS] = ""
-      await seedItems(USER, 1000)
-      await expect(createItem(form())).rejects.toThrow("limit of 1000 items")
+      await seedItems(USER, 100)
+      await expect(createItem(form())).rejects.toThrow("limit of 100 items")
     })
 
     it("does not count other people's items", async () => {
@@ -916,14 +916,14 @@ describe("quotas", () => {
   })
 
   describe("categories", () => {
-    it("allows a user up to the default of 100 and then refuses", async () => {
+    it("allows a user up to the default of 10 and then refuses", async () => {
       await seedCategories(
         USER,
-        Array.from({ length: 99 }, (_, i) => `Cat ${i}`)
+        Array.from({ length: 9 }, (_, i) => `Cat ${i}`)
       )
       await expect(createCategory("Last one")).resolves.toBeDefined()
       await expect(createCategory("One too many")).rejects.toThrow(
-        "You have reached the limit of 100 categories"
+        "You have reached the limit of 10 categories"
       )
     })
 
@@ -941,7 +941,7 @@ describe("quotas", () => {
       process.env[CATEGORIES] = "0"
       await seedCategories(
         USER,
-        Array.from({ length: 100 }, (_, i) => `Cat ${i}`)
+        Array.from({ length: 10 }, (_, i) => `Cat ${i}`)
       )
       await expect(createCategory("Another")).resolves.toBeDefined()
     })

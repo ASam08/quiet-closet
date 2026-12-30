@@ -76,10 +76,10 @@ describe("parseQuota", () => {
 })
 
 describe("getUserQuotas", () => {
-  it("defaults to 1000 items and 100 categories", async () => {
+  it("defaults to 100 items and 10 categories", async () => {
     expect(await getUserQuotas("user-1")).toEqual({
-      items: 1000,
-      categories: 100,
+      items: 100,
+      categories: 10,
     })
   })
 
@@ -87,14 +87,14 @@ describe("getUserQuotas", () => {
     process.env[ITEMS] = "250"
     expect(await getUserQuotas("user-1")).toEqual({
       items: 250,
-      categories: 100,
+      categories: 10,
     })
   })
 
   it("lets the environment override the category limit alone", async () => {
     process.env[CATEGORIES] = "12"
     expect(await getUserQuotas("user-1")).toEqual({
-      items: 1000,
+      items: 100,
       categories: 12,
     })
   })
@@ -103,7 +103,7 @@ describe("getUserQuotas", () => {
     process.env[ITEMS] = "0"
     expect(await getUserQuotas("user-1")).toEqual({
       items: null,
-      categories: 100,
+      categories: 10,
     })
     process.env[CATEGORIES] = "0"
     expect(await getUserQuotas("user-1")).toEqual({
@@ -116,14 +116,14 @@ describe("getUserQuotas", () => {
     process.env[ITEMS] = ""
     process.env[CATEGORIES] = "  "
     expect(await getUserQuotas("user-1")).toEqual({
-      items: 1000,
-      categories: 100,
+      items: 100,
+      categories: 10,
     })
   })
 
   it("ignores a value that is not a whole number", async () => {
     process.env[ITEMS] = "lots"
-    expect((await getUserQuotas("user-1")).items).toBe(1000)
+    expect((await getUserQuotas("user-1")).items).toBe(100)
   })
 
   it("gives every user the same limits for now", async () => {
@@ -195,10 +195,10 @@ describe("assertUnderQuota", () => {
 
   it("uses the default limit when nothing is configured", async () => {
     await expect(
-      assertUnderQuota("u", "items", count(999))
+      assertUnderQuota("u", "items", count(99))
     ).resolves.toBeUndefined()
-    await expect(assertUnderQuota("u", "items", count(1000))).rejects.toThrow(
-      "limit of 1000 items"
+    await expect(assertUnderQuota("u", "items", count(100))).rejects.toThrow(
+      "limit of 100 items"
     )
   })
 })
