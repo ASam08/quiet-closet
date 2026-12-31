@@ -17,6 +17,7 @@ import {
 import { createUploadUrl, objectSize, deleteObject } from "@/lib/s3"
 import { CATEGORY_NAME_MAX } from "@/lib/limits"
 import { assertUnderQuota } from "@/lib/quotas"
+import { uploadRequestLimiter } from "@/lib/rate-limit"
 import {
   IMAGE_TYPES,
   MAX_IMAGES_PER_ITEM,
@@ -140,6 +141,13 @@ function imageKeys(
 
 export async function requestImageUpload(input: ImageRequestValues) {
   const userId = await retrieveUserId()
+  const limit = uploadRequestLimiter.consume(userId)
+  if (!limit.allowed) {
+    const minutes = Math.ceil(limit.retryAfterSeconds / 60)
+    throw new Error(
+      `Too many upload requests. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`
+    )
+  }
   const data = imageRequestSchema.parse(input)
   await assertOwnsItem(userId, data.itemId)
 

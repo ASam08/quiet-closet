@@ -4,6 +4,11 @@ import { auth } from "@/lib/auth"
 import { COLOUR_NAMES, NEW_CATEGORY } from "@/lib/constants"
 import { IMAGE_TYPES, MAX_FULL_BYTES } from "@/lib/image-config"
 import { itemFormSchema, type ItemFormValues } from "@/lib/schema"
+import {
+  UPLOAD_REQUEST_MAX,
+  UPLOAD_REQUEST_WINDOW_MS,
+  uploadRequestLimiter,
+} from "@/lib/rate-limit"
 import { createUploadUrl, deleteObject, objectSize } from "@/lib/s3"
 import {
   confirmImageUpload,
@@ -138,6 +143,8 @@ beforeEach(async () => {
   await resetTestDb()
   await seedUsers()
   signInAs(USER)
+  uploadRequestLimiter.reset(USER)
+  uploadRequestLimiter.reset(OTHER)
   jest
     .mocked(createUploadUrl)
     .mockReset()
@@ -568,6 +575,98 @@ describe("requestImageUpload", () => {
     await expect(
       requestImageUpload(uploadRequest(item.id, { replaceImageId: stray.id }))
     ).rejects.toThrow("Image to replace not found")
+  })
+
+  describe("rate limiting", () => {
+    const request = (itemId: string) =>
+      requestImageUpload(uploadRequest(itemId))
+
+    async function useUpAllowance(itemId: string) {
+      for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+        await request(itemId).catch(() => {})
+      }
+    }
+
+    it("blocks requests once the allowance is used up", async () => {
+      const item = await seedItem()
+      for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+        await expect(request(item.id)).resolves.toMatchObject({
+          imageId: expect.any(String),
+        })
+      }
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+      expect(createUploadUrl).toHaveBeenCalledTimes(UPLOAD_REQUEST_MAX * 2)
+    })
+
+    it("does not sign any URL for a blocked request", async () => {
+      const item = await seedItem()
+      await useUpAllowance(item.id)
+      jest.mocked(createUploadUrl).mockClear()
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+      expect(createUploadUrl).not.toHaveBeenCalled()
+    })
+
+    it("counts requests that are rejected for other reasons", async () => {
+      const item = await seedItem()
+      const invalid = uploadRequest(item.id, { fullSize: MAX_FULL_BYTES + 1 })
+      for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+        await expect(requestImageUpload(invalid)).rejects.toThrow()
+      }
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+    })
+
+    it("does not count callers who are not signed in", async () => {
+      const item = await seedItem()
+      signInAs(null)
+      for (let i = 0; i < UPLOAD_REQUEST_MAX + 1; i++) {
+        await expect(request(item.id)).rejects.toThrow("not authenticated")
+      }
+      signInAs(USER)
+      await expect(request(item.id)).resolves.toMatchObject({
+        imageId: expect.any(String),
+      })
+    })
+
+    it("limits each user separately", async () => {
+      const mine = await seedItem()
+      const theirs = await seedItem(OTHER)
+      await useUpAllowance(mine.id)
+      signInAs(OTHER)
+      await expect(request(theirs.id)).resolves.toMatchObject({
+        imageId: expect.any(String),
+      })
+    })
+
+    it("allows requests again once the window has passed", async () => {
+      const item = await seedItem()
+      const now = Date.now()
+      const clock = jest.spyOn(Date, "now").mockReturnValue(now)
+      await useUpAllowance(item.id)
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+      clock.mockReturnValue(now + UPLOAD_REQUEST_WINDOW_MS)
+      await expect(request(item.id)).resolves.toMatchObject({
+        imageId: expect.any(String),
+      })
+    })
+
+    it.each([
+      [0, "10 minutes"],
+      [4 * 60 * 1000, "6 minutes"],
+      [9 * 60 * 1000 + 1000, "1 minute"],
+      [9 * 60 * 1000 + 30_000, "1 minute"],
+    ])(
+      "tells the user how long to wait after %i ms in the window",
+      async (elapsed, wait) => {
+        const item = await seedItem()
+        const now = Date.now()
+        const clock = jest.spyOn(Date, "now").mockReturnValue(now)
+        await useUpAllowance(item.id)
+        clock.mockReturnValue(now + elapsed)
+        await expect(request(item.id)).rejects.toThrow(
+          `Too many upload requests. Try again in ${wait}.`
+        )
+      }
+    )
   })
 })
 

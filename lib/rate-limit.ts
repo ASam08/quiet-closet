@@ -42,12 +42,22 @@ export function createRateLimiter({
 export const PASSWORD_VERIFY_MAX_ATTEMPTS = 5
 export const PASSWORD_VERIFY_WINDOW_MS = 15 * 60 * 1000
 
+export const UPLOAD_REQUEST_MAX = 100
+export const UPLOAD_REQUEST_WINDOW_MS = 10 * 60 * 1000
+
 const globalForLimiters = globalThis as unknown as {
   passwordVerifyLimiter?: ReturnType<typeof createRateLimiter>
+  uploadRequestLimiter?: ReturnType<typeof createRateLimiter>
 }
 
 export const passwordVerifyLimiter =
   (globalForLimiters.passwordVerifyLimiter ??= createRateLimiter({
     max: PASSWORD_VERIFY_MAX_ATTEMPTS,
     windowMs: PASSWORD_VERIFY_WINDOW_MS,
+  }))
+
+export const uploadRequestLimiter = (globalForLimiters.uploadRequestLimiter ??=
+  createRateLimiter({
+    max: UPLOAD_REQUEST_MAX,
+    windowMs: UPLOAD_REQUEST_WINDOW_MS,
   }))

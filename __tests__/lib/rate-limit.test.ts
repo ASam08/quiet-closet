@@ -1,8 +1,11 @@
 import {
   PASSWORD_VERIFY_MAX_ATTEMPTS,
   PASSWORD_VERIFY_WINDOW_MS,
+  UPLOAD_REQUEST_MAX,
+  UPLOAD_REQUEST_WINDOW_MS,
   createRateLimiter,
   passwordVerifyLimiter,
+  uploadRequestLimiter,
 } from "@/lib/rate-limit"
 
 const WINDOW = 60_000
@@ -144,5 +147,51 @@ describe("passwordVerifyLimiter", () => {
       expect(reloaded.passwordVerifyLimiter.consume(key).allowed).toBe(false)
     })
     passwordVerifyLimiter.reset(key)
+  })
+})
+
+describe("uploadRequestLimiter", () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
+  it("allows 100 requests per 10 minutes", () => {
+    expect(UPLOAD_REQUEST_MAX).toBe(100)
+    expect(UPLOAD_REQUEST_WINDOW_MS).toBe(10 * 60 * 1000)
+  })
+
+  it("enforces those limits", () => {
+    const key = "upload-limits-check"
+    for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+      expect(uploadRequestLimiter.consume(key).allowed).toBe(true)
+    }
+    expect(uploadRequestLimiter.consume(key)).toEqual({
+      allowed: false,
+      retryAfterSeconds: UPLOAD_REQUEST_WINDOW_MS / 1000,
+    })
+    uploadRequestLimiter.reset(key)
+  })
+
+  it("counts separately from the password limiter", () => {
+    const key = "separate-check"
+    for (let i = 0; i < PASSWORD_VERIFY_MAX_ATTEMPTS; i++) {
+      passwordVerifyLimiter.consume(key)
+    }
+    expect(uploadRequestLimiter.consume(key).allowed).toBe(true)
+    passwordVerifyLimiter.reset(key)
+    uploadRequestLimiter.reset(key)
+  })
+
+  it("keeps its counts when the module is loaded again", () => {
+    const key = "upload-reload-check"
+    for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+      uploadRequestLimiter.consume(key)
+    }
+    jest.isolateModules(() => {
+      const reloaded = require("@/lib/rate-limit")
+      expect(reloaded.uploadRequestLimiter).toBe(uploadRequestLimiter)
+      expect(reloaded.uploadRequestLimiter.consume(key).allowed).toBe(false)
+    })
+    uploadRequestLimiter.reset(key)
   })
 })
