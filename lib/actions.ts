@@ -15,6 +15,9 @@ import {
   type ImageConfirmValues,
 } from "@/lib/schema"
 import { createUploadUrl, objectSize, deleteObject } from "@/lib/s3"
+import { CATEGORY_NAME_MAX } from "@/lib/limits"
+import { assertUnderQuota } from "@/lib/quotas"
+import { uploadRequestLimiter } from "@/lib/rate-limit"
 import {
   IMAGE_TYPES,
   MAX_IMAGES_PER_ITEM,
@@ -32,6 +35,11 @@ export async function createCategory(name: string) {
 
   const trimmed = name.trim()
   if (!trimmed) throw new Error("Category name is required")
+  if (trimmed.length > CATEGORY_NAME_MAX) {
+    throw new Error(
+      `Category name must be ${CATEGORY_NAME_MAX} characters or less`
+    )
+  }
 
   const findExisting = async () => {
     const [row] = await sqlConn
@@ -53,6 +61,10 @@ export async function createCategory(name: string) {
   const existing = await findExisting()
   if (existing) return existing
 
+  await assertUnderQuota(userId, "categories", () =>
+    sqlConn.$count(schema.categories, eq(schema.categories.userId, userId))
+  )
+
   const [inserted] = await sqlConn
     .insert(schema.categories)
     .values({ name: trimmed, userId })
@@ -68,6 +80,9 @@ export async function createCategory(name: string) {
 export async function createItem(input: ItemFormValues) {
   const userId = await retrieveUserId()
   const data = itemFormSchema.parse(input)
+  await assertUnderQuota(userId, "items", () =>
+    sqlConn.$count(schema.items, eq(schema.items.userId, userId))
+  )
   const categoryId = await resolveCategoryId(userId, data)
 
   try {
@@ -126,6 +141,13 @@ function imageKeys(
 
 export async function requestImageUpload(input: ImageRequestValues) {
   const userId = await retrieveUserId()
+  const limit = uploadRequestLimiter.consume(userId)
+  if (!limit.allowed) {
+    const minutes = Math.ceil(limit.retryAfterSeconds / 60)
+    throw new Error(
+      `Too many upload requests. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`
+    )
+  }
   const data = imageRequestSchema.parse(input)
   await assertOwnsItem(userId, data.itemId)
 

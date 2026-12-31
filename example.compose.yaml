@@ -72,6 +72,11 @@ services:
       # an empty sweeper setting can be read as 0.
       APPROVE_SIGNUPS: ${APPROVE_SIGNUPS:-false}
       BETTER_AUTH_TRUSTED_ORIGINS: ${BETTER_AUTH_TRUSTED_ORIGINS:-}
+      # Reverse proxy IPs/CIDRs to trust for client IPs (comma-separated). Blank trusts none.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      # Blank means "use the app's default" (100 items, 10 categories). 0 is unlimited.
+      MAX_ITEMS_PER_USER: ${MAX_ITEMS_PER_USER:-}
+      MAX_CATEGORIES_PER_USER: ${MAX_CATEGORIES_PER_USER:-}
       ORPHAN_SWEEP_INTERVAL_HOURS: ${ORPHAN_SWEEP_INTERVAL_HOURS:-24}
       ORPHAN_SWEEP_GRACE_MINUTES: ${ORPHAN_SWEEP_GRACE_MINUTES:-60}
       ORPHAN_SWEEP_TIMEOUT_MINUTES: ${ORPHAN_SWEEP_TIMEOUT_MINUTES:-60}

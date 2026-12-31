@@ -23,12 +23,25 @@ import { toast } from "@/components/ui/toast"
 import { authClient } from "@/lib/auth-client"
 import { z } from "zod"
 import { passwordSchema } from "@/lib/schema"
+import { EMAIL_MAX, USER_NAME_MAX } from "@/lib/limits"
 import { PasswordRequirementsHover } from "@/components/password-requirements-hover"
 
 const SignupFormSchema = z
   .object({
-    name: z.string().trim().min(1, { message: "Name is required" }),
-    email: z.string().email({ message: "Invalid email address" }).trim(),
+    name: z
+      .string()
+      .trim()
+      .min(1, { message: "Name is required" })
+      .max(USER_NAME_MAX, {
+        message: `Name must be ${USER_NAME_MAX} characters or less`,
+      }),
+    email: z
+      .string()
+      .email({ message: "Invalid email address" })
+      .trim()
+      .max(EMAIL_MAX, {
+        message: `Email must be ${EMAIL_MAX} characters or less`,
+      }),
     password: passwordSchema,
     confirmPassword: z.string(),
   })

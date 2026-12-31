@@ -4,6 +4,11 @@ import { auth } from "@/lib/auth"
 import { COLOUR_NAMES, NEW_CATEGORY } from "@/lib/constants"
 import { IMAGE_TYPES, MAX_FULL_BYTES } from "@/lib/image-config"
 import { itemFormSchema, type ItemFormValues } from "@/lib/schema"
+import {
+  UPLOAD_REQUEST_MAX,
+  UPLOAD_REQUEST_WINDOW_MS,
+  uploadRequestLimiter,
+} from "@/lib/rate-limit"
 import { createUploadUrl, deleteObject, objectSize } from "@/lib/s3"
 import {
   confirmImageUpload,
@@ -138,6 +143,8 @@ beforeEach(async () => {
   await resetTestDb()
   await seedUsers()
   signInAs(USER)
+  uploadRequestLimiter.reset(USER)
+  uploadRequestLimiter.reset(OTHER)
   jest
     .mocked(createUploadUrl)
     .mockReset()
@@ -173,6 +180,22 @@ describe("createCategory", () => {
     await expect(createCategory("   ")).rejects.toThrow(
       "Category name is required"
     )
+  })
+
+  it("accepts a name of exactly 40 characters", async () => {
+    const created = await createCategory("c".repeat(40))
+    expect(created.name).toHaveLength(40)
+  })
+
+  it("rejects a name of more than 40 characters", async () => {
+    await expect(createCategory("c".repeat(41))).rejects.toThrow(
+      "Category name must be 40 characters or less"
+    )
+    expect(await allCategories()).toHaveLength(0)
+  })
+
+  it("measures the name after trimming", async () => {
+    await expect(createCategory(`  ${"c".repeat(40)}  `)).resolves.toBeDefined()
   })
 
   it("creates a trimmed category owned by the caller", async () => {
@@ -241,6 +264,26 @@ describe("createItem", () => {
 
   it("rejects a new category with no name", async () => {
     await expect(createItem(form({ newCategoryName: "  " }))).rejects.toThrow()
+    expect(await allItems()).toHaveLength(0)
+  })
+
+  it("accepts an item name of exactly 80 characters", async () => {
+    const created = await createItem(form({ name: "n".repeat(80) }))
+    expect(created.name).toHaveLength(80)
+  })
+
+  it("rejects an item name of more than 80 characters without writing anything", async () => {
+    await expect(createItem(form({ name: "n".repeat(81) }))).rejects.toThrow(
+      "Name must be 80 characters or less"
+    )
+    expect(await allItems()).toHaveLength(0)
+    expect(await allCategories()).toHaveLength(0)
+  })
+
+  it("rejects a new category name of more than 40 characters", async () => {
+    await expect(
+      createItem(form({ newCategoryName: "c".repeat(41) }))
+    ).rejects.toThrow("Category name must be 40 characters or less")
     expect(await allItems()).toHaveLength(0)
   })
 
@@ -356,6 +399,15 @@ describe("updateItem", () => {
     await expect(updateItem(crypto.randomUUID(), form())).rejects.toThrow(
       "Item not found"
     )
+  })
+
+  it("rejects a name of more than 80 characters and leaves the item alone", async () => {
+    const item = await seedItem()
+    await expect(
+      updateItem(item.id, form({ name: "n".repeat(81) }))
+    ).rejects.toThrow("Name must be 80 characters or less")
+    const [row] = await allItems()
+    expect(row.name).toBe("Shirt")
   })
 
   it.each([undefined, ""])(
@@ -523,6 +575,98 @@ describe("requestImageUpload", () => {
     await expect(
       requestImageUpload(uploadRequest(item.id, { replaceImageId: stray.id }))
     ).rejects.toThrow("Image to replace not found")
+  })
+
+  describe("rate limiting", () => {
+    const request = (itemId: string) =>
+      requestImageUpload(uploadRequest(itemId))
+
+    async function useUpAllowance(itemId: string) {
+      for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+        await request(itemId).catch(() => {})
+      }
+    }
+
+    it("blocks requests once the allowance is used up", async () => {
+      const item = await seedItem()
+      for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+        await expect(request(item.id)).resolves.toMatchObject({
+          imageId: expect.any(String),
+        })
+      }
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+      expect(createUploadUrl).toHaveBeenCalledTimes(UPLOAD_REQUEST_MAX * 2)
+    })
+
+    it("does not sign any URL for a blocked request", async () => {
+      const item = await seedItem()
+      await useUpAllowance(item.id)
+      jest.mocked(createUploadUrl).mockClear()
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+      expect(createUploadUrl).not.toHaveBeenCalled()
+    })
+
+    it("counts requests that are rejected for other reasons", async () => {
+      const item = await seedItem()
+      const invalid = uploadRequest(item.id, { fullSize: MAX_FULL_BYTES + 1 })
+      for (let i = 0; i < UPLOAD_REQUEST_MAX; i++) {
+        await expect(requestImageUpload(invalid)).rejects.toThrow()
+      }
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+    })
+
+    it("does not count callers who are not signed in", async () => {
+      const item = await seedItem()
+      signInAs(null)
+      for (let i = 0; i < UPLOAD_REQUEST_MAX + 1; i++) {
+        await expect(request(item.id)).rejects.toThrow("not authenticated")
+      }
+      signInAs(USER)
+      await expect(request(item.id)).resolves.toMatchObject({
+        imageId: expect.any(String),
+      })
+    })
+
+    it("limits each user separately", async () => {
+      const mine = await seedItem()
+      const theirs = await seedItem(OTHER)
+      await useUpAllowance(mine.id)
+      signInAs(OTHER)
+      await expect(request(theirs.id)).resolves.toMatchObject({
+        imageId: expect.any(String),
+      })
+    })
+
+    it("allows requests again once the window has passed", async () => {
+      const item = await seedItem()
+      const now = Date.now()
+      const clock = jest.spyOn(Date, "now").mockReturnValue(now)
+      await useUpAllowance(item.id)
+      await expect(request(item.id)).rejects.toThrow("Too many upload requests")
+      clock.mockReturnValue(now + UPLOAD_REQUEST_WINDOW_MS)
+      await expect(request(item.id)).resolves.toMatchObject({
+        imageId: expect.any(String),
+      })
+    })
+
+    it.each([
+      [0, "10 minutes"],
+      [4 * 60 * 1000, "6 minutes"],
+      [9 * 60 * 1000 + 1000, "1 minute"],
+      [9 * 60 * 1000 + 30_000, "1 minute"],
+    ])(
+      "tells the user how long to wait after %i ms in the window",
+      async (elapsed, wait) => {
+        const item = await seedItem()
+        const now = Date.now()
+        const clock = jest.spyOn(Date, "now").mockReturnValue(now)
+        await useUpAllowance(item.id)
+        clock.mockReturnValue(now + elapsed)
+        await expect(request(item.id)).rejects.toThrow(
+          `Too many upload requests. Try again in ${wait}.`
+        )
+      }
+    )
   })
 })
 
@@ -779,5 +923,165 @@ describe("deleteItemImage", () => {
       "Failed to delete object for removed image:",
       expect.any(Error)
     )
+  })
+})
+describe("quotas", () => {
+  const ITEMS = "MAX_ITEMS_PER_USER"
+  const CATEGORIES = "MAX_CATEGORIES_PER_USER"
+
+  const seedItems = async (userId: string, count: number) => {
+    const rows = Array.from({ length: count }, (_, i) => ({
+      name: `Item ${i}`,
+      userId,
+    }))
+    return db().insert(schema.items).values(rows).returning()
+  }
+
+  const seedCategories = async (userId: string | null, names: string[]) =>
+    db()
+      .insert(schema.categories)
+      .values(names.map((name) => ({ name, userId })))
+      .returning()
+
+  beforeEach(() => {
+    delete process.env[ITEMS]
+    delete process.env[CATEGORIES]
+  })
+
+  afterAll(() => {
+    delete process.env[ITEMS]
+    delete process.env[CATEGORIES]
+  })
+
+  describe("items", () => {
+    it("allows a user up to the default of 100 and then refuses", async () => {
+      await seedItems(USER, 99)
+      await expect(createItem(form())).resolves.toBeDefined()
+      await expect(createItem(form())).rejects.toThrow(
+        "You have reached the limit of 100 items"
+      )
+      expect(await allItems()).toHaveLength(100)
+    })
+
+    it("uses the limit from the environment instead", async () => {
+      process.env[ITEMS] = "3"
+      await seedItems(USER, 2)
+      await expect(createItem(form())).resolves.toBeDefined()
+      await expect(createItem(form())).rejects.toThrow(
+        "You have reached the limit of 3 items"
+      )
+    })
+
+    it("has no limit when the environment says 0", async () => {
+      process.env[ITEMS] = "0"
+      await seedItems(USER, 100)
+      await expect(createItem(form())).resolves.toBeDefined()
+    })
+
+    it("uses the default when the setting is blank", async () => {
+      process.env[ITEMS] = ""
+      await seedItems(USER, 100)
+      await expect(createItem(form())).rejects.toThrow("limit of 100 items")
+    })
+
+    it("does not count other people's items", async () => {
+      process.env[ITEMS] = "2"
+      await seedItems(OTHER, 5)
+      await expect(createItem(form())).resolves.toBeDefined()
+    })
+
+    it("lets someone add an item again after deleting one", async () => {
+      process.env[ITEMS] = "2"
+      const items = await seedItems(USER, 2)
+      await expect(createItem(form())).rejects.toThrow("limit of 2 items")
+      await deleteItem(items[0].id)
+      await expect(createItem(form())).resolves.toBeDefined()
+    })
+
+    it("still lets someone edit items when they are over a lowered limit", async () => {
+      process.env[ITEMS] = "1"
+      const items = await seedItems(USER, 3)
+      await expect(
+        updateItem(items[0].id, form({ name: "Renamed" }))
+      ).resolves.toMatchObject({ name: "Renamed" })
+    })
+
+    it("creates no category when the item is refused", async () => {
+      process.env[ITEMS] = "1"
+      await seedItems(USER, 1)
+      await createItem(form()).catch(() => {})
+      expect(await allCategories()).toHaveLength(0)
+    })
+  })
+
+  describe("categories", () => {
+    it("allows a user up to the default of 10 and then refuses", async () => {
+      await seedCategories(
+        USER,
+        Array.from({ length: 9 }, (_, i) => `Cat ${i}`)
+      )
+      await expect(createCategory("Last one")).resolves.toBeDefined()
+      await expect(createCategory("One too many")).rejects.toThrow(
+        "You have reached the limit of 10 categories"
+      )
+    })
+
+    it("uses the limit from the environment instead", async () => {
+      process.env[CATEGORIES] = "2"
+      await seedCategories(USER, ["A"])
+      await expect(createCategory("B")).resolves.toBeDefined()
+      await expect(createCategory("C")).rejects.toThrow(
+        "You have reached the limit of 2 categories"
+      )
+      expect(await allCategories()).toHaveLength(2)
+    })
+
+    it("has no limit when the environment says 0", async () => {
+      process.env[CATEGORIES] = "0"
+      await seedCategories(
+        USER,
+        Array.from({ length: 10 }, (_, i) => `Cat ${i}`)
+      )
+      await expect(createCategory("Another")).resolves.toBeDefined()
+    })
+
+    it("still returns an existing category when at the limit", async () => {
+      process.env[CATEGORIES] = "2"
+      const [existing] = await seedCategories(USER, ["A", "B"])
+      await expect(createCategory("a")).resolves.toMatchObject({
+        id: existing.id,
+      })
+    })
+
+    it("does not count the shared default categories", async () => {
+      process.env[CATEGORIES] = "2"
+      await seedCategories(null, ["Shoes", "Hats", "Coats"])
+      await seedCategories(USER, ["A"])
+      await expect(createCategory("B")).resolves.toBeDefined()
+    })
+
+    it("does not count other people's categories", async () => {
+      process.env[CATEGORIES] = "2"
+      await seedCategories(OTHER, ["A", "B", "C"])
+      await expect(createCategory("D")).resolves.toBeDefined()
+    })
+
+    it("applies when an item creates its category, and saves no item", async () => {
+      process.env[CATEGORIES] = "1"
+      await seedCategories(USER, ["A"])
+      await expect(createItem(form())).rejects.toThrow(
+        "You have reached the limit of 1 categories"
+      )
+      expect(await allItems()).toHaveLength(0)
+    })
+
+    it("applies when an update creates a category", async () => {
+      process.env[CATEGORIES] = "1"
+      await seedCategories(USER, ["A"])
+      const item = await seedItem()
+      await expect(
+        updateItem(item.id, form({ newCategoryName: "Fresh" }))
+      ).rejects.toThrow("limit of 1 categories")
+    })
   })
 })

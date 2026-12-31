@@ -8,10 +8,11 @@ import {
 } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { ItemDialog } from "@/components/item-dialog"
+import { QuotaProvider } from "@/components/quota-provider"
 import { createItem, deleteItemImage, updateItem } from "@/lib/actions"
 import { prepareImage, uploadPreparedImage } from "@/lib/client-actions"
 import { NEW_CATEGORY } from "@/lib/constants"
-import type { WardrobeItem } from "@/lib/definitions"
+import type { QuotaStatus, WardrobeItem } from "@/lib/definitions"
 import { router } from "@/__tests__/helpers/mocks"
 
 jest.mock("next/navigation", () =>
@@ -94,6 +95,24 @@ function renderEdit(over: Partial<WardrobeItem> = {}) {
       existingItem={{ ...existing, ...over }}
     />
   )
+}
+
+function quotaStatus(over: Partial<QuotaStatus> = {}): QuotaStatus {
+  return {
+    items: { used: 0, limit: null },
+    categories: { used: 0, limit: null },
+    ...over,
+  }
+}
+
+function createWithQuota(status: QuotaStatus) {
+  const ui = (value: QuotaStatus) => (
+    <QuotaProvider status={value}>
+      <ItemDialog categories={categories} calledType="create" />
+    </QuotaProvider>
+  )
+  const view = render(ui(status))
+  return { ...view, setStatus: (next: QuotaStatus) => view.rerender(ui(next)) }
 }
 
 async function openDialog(user: User, triggerName: RegExp) {
@@ -912,6 +931,140 @@ describe("ItemDialog", () => {
       await user.keyboard("{Escape}")
       await closed()
       expect(router.refresh).not.toHaveBeenCalled()
+    })
+  })
+
+  describe("when the item limit is reached", () => {
+    const atLimit = quotaStatus({ items: { used: 5, limit: 5 } })
+
+    it("opens a limit message instead of the form", async () => {
+      createWithQuota(atLimit)
+      await activeUser.click(
+        screen.getByRole("button", { name: "Create Item" })
+      )
+      const dialog = await screen.findByRole("dialog", {
+        name: "You've reached your item limit",
+      })
+      expect(
+        within(dialog).getByText(/Your account is limited to 5 items\./)
+      ).toBeVisible()
+      expect(
+        within(dialog).getByText(/contact your administrator/)
+      ).toBeVisible()
+      expect(within(dialog).queryByLabelText("Item Name")).toBeNull()
+      expect(
+        within(dialog).queryByRole("button", { name: "Create" })
+      ).toBeNull()
+    })
+
+    it("closes without creating anything", async () => {
+      createWithQuota(atLimit)
+      await activeUser.click(
+        screen.getByRole("button", { name: "Create Item" })
+      )
+      const dialog = await screen.findByRole("dialog")
+      await activeUser.click(
+        within(dialog).getAllByRole("button", { name: "Close" })[0]
+      )
+      await closed()
+      expect(mocked.createItem).not.toHaveBeenCalled()
+    })
+
+    it("shows the form while the user is under the limit", async () => {
+      createWithQuota(quotaStatus({ items: { used: 4, limit: 5 } }))
+      const dialog = await openCreate(activeUser)
+      expect(within(dialog).getByLabelText("Item Name")).toBeVisible()
+    })
+
+    it("shows the form when items are unlimited", async () => {
+      createWithQuota(quotaStatus({ items: { used: 5000, limit: null } }))
+      const dialog = await openCreate(activeUser)
+      expect(within(dialog).getByLabelText("Item Name")).toBeVisible()
+    })
+
+    it("swaps an open form for the message once the limit is reached", async () => {
+      const view = createWithQuota(
+        quotaStatus({ items: { used: 4, limit: 5 } })
+      )
+      const dialog = await openCreate(activeUser)
+      view.setStatus(atLimit)
+      expect(
+        await screen.findByRole("dialog", {
+          name: "You've reached your item limit",
+        })
+      ).toBeVisible()
+      expect(within(dialog).queryByLabelText("Item Name")).toBeNull()
+    })
+
+    it("keeps the retry screen when the last item's image fails to upload", async () => {
+      mocked.createItem.mockResolvedValue({ id: "new-1", name: "Red Shirt" })
+      mocked.uploadPreparedImage.mockRejectedValueOnce(new Error("network"))
+      const view = createWithQuota(
+        quotaStatus({ items: { used: 4, limit: 5 } })
+      )
+      const dialog = await openCreate(activeUser)
+      await fillValid(activeUser, dialog)
+      await pickImage(activeUser, dialog)
+      await screen.findByAltText("Selected image preview")
+      await submit(activeUser, dialog)
+      await screen.findByText(/was saved, but its image didn’t upload/)
+
+      view.setStatus(atLimit)
+
+      expect(
+        screen.getByText(/was saved, but its image didn’t upload/)
+      ).toBeVisible()
+      expect(screen.getByRole("button", { name: "Retry upload" })).toBeVisible()
+      expect(screen.queryByText("You've reached your item limit")).toBeNull()
+    })
+
+    it("does not block editing an existing item", async () => {
+      render(
+        <QuotaProvider status={atLimit}>
+          <ItemDialog
+            categories={categories}
+            calledType="edit"
+            existingItem={existing}
+          />
+        </QuotaProvider>
+      )
+      const dialog = await openEdit(activeUser)
+      expect(within(dialog).getByLabelText("Item Name")).toHaveValue("Blue Tee")
+    })
+  })
+
+  describe("when the category limit is reached", () => {
+    const atLimit = quotaStatus({ categories: { used: 3, limit: 3 } })
+
+    it("offers existing categories but not a new one", async () => {
+      render(
+        <QuotaProvider status={atLimit}>
+          <ItemDialog categories={categories} calledType="create" />
+        </QuotaProvider>
+      )
+      const dialog = await openCreate(activeUser)
+      await activeUser.type(field(dialog, "Category"), "Hats")
+      expect(screen.queryByRole("option", { name: 'Create "Hats"' })).toBeNull()
+      expect(
+        within(dialog).getByRole("note", { hidden: true })
+      ).toHaveTextContent("You've reached your limit of 3 categories")
+    })
+
+    it("applies when editing an item too", async () => {
+      render(
+        <QuotaProvider status={atLimit}>
+          <ItemDialog
+            categories={categories}
+            calledType="edit"
+            existingItem={existing}
+          />
+        </QuotaProvider>
+      )
+      const dialog = await openEdit(activeUser)
+      await activeUser.clear(field(dialog, "Category"))
+      await activeUser.type(field(dialog, "Category"), "Hats")
+      expect(screen.queryByRole("option", { name: 'Create "Hats"' })).toBeNull()
+      expect(within(dialog).getByRole("note", { hidden: true })).toBeVisible()
     })
   })
 

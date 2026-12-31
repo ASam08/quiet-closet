@@ -2,6 +2,12 @@ import { z } from "zod"
 import { seasonEnum } from "@/db/schema"
 import { COLOUR_NAMES, NEW_CATEGORY } from "@/lib/constants"
 import {
+  CATEGORY_NAME_MAX,
+  EMAIL_MAX,
+  ITEM_NAME_MAX,
+  USER_NAME_MAX,
+} from "@/lib/limits"
+import {
   MAX_FULL_BYTES,
   MAX_THUMB_BYTES,
   IMAGE_TYPE_LIST,
@@ -18,9 +24,20 @@ export const passwordSchema = z
 
 export const itemFormSchema = z
   .object({
-    name: z.string().trim().min(1, "Name is required"),
+    name: z
+      .string()
+      .trim()
+      .min(1, "Name is required")
+      .max(ITEM_NAME_MAX, `Name must be ${ITEM_NAME_MAX} characters or less`),
     categoryId: z.string().min(1, "Category is required"),
-    newCategoryName: z.string().trim().optional(),
+    newCategoryName: z
+      .string()
+      .trim()
+      .max(
+        CATEGORY_NAME_MAX,
+        `Category name must be ${CATEGORY_NAME_MAX} characters or less`
+      )
+      .optional(),
     season: z.enum(seasonEnum.enumValues, { message: "Invalid season" }),
     colours: z
       .array(z.enum(COLOUR_NAMES))
@@ -59,12 +76,19 @@ export const filterFormSchema = z.object({
 export type FilterFormValues = z.infer<typeof filterFormSchema>
 
 export const personalFormSchema = z.object({
-  name: z.string().trim().min(1, "Name cannot be empty"),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Name cannot be empty")
+    .max(USER_NAME_MAX, `Name must be ${USER_NAME_MAX} characters or less`),
 })
 export type PersonalFormValues = z.infer<typeof personalFormSchema>
 
 export const emailFormSchema = z.object({
-  email: z.string().email("Invalid email address"),
+  email: z
+    .string()
+    .email("Invalid email address")
+    .max(EMAIL_MAX, `Email must be ${EMAIL_MAX} characters or less`),
 })
 export type EmailFormValues = z.infer<typeof emailFormSchema>
 
@@ -87,8 +111,20 @@ export const changePasswordSchema = z
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>
 
 export const editUserSchema = z.object({
-  name: z.string().trim().min(1, { message: "Name is required" }),
-  email: z.string().trim().email({ message: "Invalid email address" }),
+  name: z
+    .string()
+    .trim()
+    .min(1, { message: "Name is required" })
+    .max(USER_NAME_MAX, {
+      message: `Name must be ${USER_NAME_MAX} characters or less`,
+    }),
+  email: z
+    .string()
+    .trim()
+    .email({ message: "Invalid email address" })
+    .max(EMAIL_MAX, {
+      message: `Email must be ${EMAIL_MAX} characters or less`,
+    }),
 })
 
 export type EditUserValues = z.infer<typeof editUserSchema>
@@ -105,6 +141,12 @@ export const resetPasswordSchema = z
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>
 
 export const forgotPasswordSchema = z.object({
-  email: z.string().trim().email({ message: "Invalid email address" }),
+  email: z
+    .string()
+    .trim()
+    .email({ message: "Invalid email address" })
+    .max(EMAIL_MAX, {
+      message: `Email must be ${EMAIL_MAX} characters or less`,
+    }),
 })
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>
