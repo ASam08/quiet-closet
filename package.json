@@ -17,16 +17,16 @@
     "test:watch": "node --no-warnings --experimental-vm-modules node_modules/jest/bin/jest.js --watch"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1198.0",
-    "@aws-sdk/s3-request-presigner": "^3.1198.0",
+    "@aws-sdk/client-s3": "^3.1199.0",
+    "@aws-sdk/s3-request-presigner": "^3.1199.0",
     "@base-ui/react": "^1.10.0",
-    "@hookform/resolvers": "^7.0.39",
+    "@hookform/resolvers": "^7.1.0",
     "better-auth": "^1.7.32",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
-    "lucide-react": "^1.96.0",
+    "lucide-react": "^1.97.0",
     "next": "16.5.3",
     "next-themes": "^0.4.6",
     "pg": "^8.23.1",
@@ -62,7 +62,7 @@
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "tailwindcss": "^4",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }
